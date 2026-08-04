@@ -5244,1531 +5244,1548 @@ def main_agent():
 
     logging.info("SentinelAgent shutdown completed.")
 
-class EnrollmentFrame(tk.Frame):
-    def __init__(self, master, zw_client):
-        super().__init__(master)
-        self.zw_client = zw_client
-        self.configure(bg="#13171d")
-        
-        # Colors
-        self.c_bg_main = "#13171d"
-        self.c_cyan = "#00e5ff"
-        self.c_cyan_hover = "#00c4db"
-        self.c_white = "#ffffff"
-        self.c_gray = "#79838c"
-        self.c_card_bg = "#181d24"
-        self.c_card_border = "#1d333b"
-        self.c_input_bg = "#13171d"
-        self.c_input_border = "#2a313a"
-        
-        # Fonts
-        self.f_card_header = ("Courier New", 13, "bold")
-        self.f_card_title = ("Arial", 16, "bold")
-        self.f_card_sub = ("Arial", 12)
-        self.f_badge = ("Arial", 14, "bold")
-        self.f_btn = ("Arial", 14)
-        self.f_input = ("Courier New", 20, "bold")
-        self.f_normal = ("Arial", 11)
-        
-        if self.zw_client.has_pending_join():
-            self.state = "PENDING"
-            self.team_code = (self.zw_client.join_state or {}).get("teamCode") or ""
-        else:
-            self.state = "TEAM_CODE" # TEAM_CODE -> METADATA -> PENDING
-            
-        self.team_code = ""
-        self.individual_code = ""
-        self.is_individual = False
-            
-        self._polling_active = False
-        self._stop_event = threading.Event()
-        self.setup_ui()
-        self._start_polling()
+if tk is not None:
 
-    def destroy(self):
-        self._stop_event.set()
-        super().destroy()
-        
-    def setup_ui(self):
-        # Main Content Area
-        main_content = tk.Frame(self, bg=self.c_bg_main)
-        main_content.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        
-        container = tk.Frame(main_content, bg=self.c_bg_main)
-        container.place(relx=0.5, rely=0.45, anchor=tk.CENTER)
-        
-        title_label = tk.Label(container, text="Sentinel Agent", fg=self.c_white, bg=self.c_bg_main, font=("Arial", 36, "bold italic"))
-        title_label.pack(pady=(0, 20))
-        
-        # Center Card
-        self.card = tk.Frame(container, bg=self.c_card_bg, highlightbackground=self.c_cyan, highlightcolor=self.c_cyan, highlightthickness=1, padx=60, pady=60)
-        self.card.pack()
-        
-        # Create screens as frames inside self.card
-        self.screens = {}
-        self.screens["TEAM_CODE"] = self._create_team_code_screen()
-        self.screens["INDIVIDUAL_CODE"] = self._create_individual_code_screen()
-        self.screens["METADATA"] = self._create_metadata_screen()
-        self.screens["PENDING"] = self._create_pending_screen()
-            
-        self.show_screen(self.state)
+    class EnrollmentFrame(tk.Frame):
+        def __init__(self, master, zw_client):
+            super().__init__(master)
+            self.zw_client = zw_client
+            self.configure(bg="#13171d")
 
-    def show_screen(self, state):
-        self.state = state
-        for name, frame in self.screens.items():
-            if name == state:
-                frame.pack(fill=tk.BOTH, expand=True)
+            # Colors
+            self.c_bg_main = "#13171d"
+            self.c_cyan = "#00e5ff"
+            self.c_cyan_hover = "#00c4db"
+            self.c_white = "#ffffff"
+            self.c_gray = "#79838c"
+            self.c_card_bg = "#181d24"
+            self.c_card_border = "#1d333b"
+            self.c_input_bg = "#13171d"
+            self.c_input_border = "#2a313a"
+
+            # Fonts
+            self.f_card_header = ("Courier New", 13, "bold")
+            self.f_card_title = ("Arial", 16, "bold")
+            self.f_card_sub = ("Arial", 12)
+            self.f_badge = ("Arial", 14, "bold")
+            self.f_btn = ("Arial", 14)
+            self.f_input = ("Courier New", 20, "bold")
+            self.f_normal = ("Arial", 11)
+
+            if self.zw_client.has_pending_join():
+                self.state = "PENDING"
+                self.team_code = (self.zw_client.join_state or {}).get("teamCode") or ""
             else:
-                frame.pack_forget()
+                self.state = "TEAM_CODE" # TEAM_CODE -> METADATA -> PENDING
 
-    def _create_team_code_screen(self):
-        frame = tk.Frame(self.card, bg=self.c_card_bg)
-        
-        # Header
-        header_frame = tk.Frame(frame, bg=self.c_card_bg)
-        header_frame.pack(fill=tk.X, pady=(0, 20))
-        
-        canvas_line = tk.Canvas(header_frame, height=20, width=550, bg=self.c_card_bg, highlightthickness=0)
-        canvas_line.pack()
-        canvas_line.create_line(50, 10, 180, 10, fill=self.c_card_border)
-        canvas_line.create_text(275, 10, text="[ DEVICE ENROLLMENT ]", fill=self.c_white, font=self.f_card_header)
-        canvas_line.create_line(370, 10, 500, 10, fill=self.c_card_border)
-        
-        tk.Label(frame, text="WELCOME TO ZEROWATCH SENTINEL AGENT", fg=self.c_white, bg=self.c_card_bg, font=self.f_card_title).pack()
-        tk.Label(frame, text="Enterprise Asset Monitoring", fg=self.c_white, bg=self.c_card_bg, font=self.f_card_sub).pack(pady=(5, 40))
-        
-        tk.Label(frame, text="ENTER TEAM CODE", fg=self.c_cyan, bg=self.c_card_bg, font=self.f_badge).pack(pady=(0, 18))
-        
-        input_frame = tk.Frame(frame, bg=self.c_card_bg)
-        input_frame.pack(pady=(0, 40))
-        
-        self.code_entries = []
-        for i in range(6):
-            f = tk.Frame(input_frame, bg=self.c_input_bg, highlightbackground=self.c_cyan, highlightthickness=1, width=55, height=65)
-            f.pack(side=tk.LEFT, padx=(0, 10))
-            f.pack_propagate(False)
-            entry = tk.Entry(f, fg=self.c_cyan, bg=self.c_input_bg, font=self.f_input, justify='center', bd=0, highlightthickness=0, insertbackground=self.c_cyan)
-            entry.pack(expand=True, fill=tk.BOTH, pady=12)
-            self.code_entries.append(entry)
-            
-            def key_release(event, idx=i):
-                if event.keysym in ("BackSpace", "Left", "Right", "Tab"): return
-                content = self.code_entries[idx].get()
-                if len(content) > 0:
-                    if len(content) > 1:
-                        self.code_entries[idx].delete(0, tk.END)
-                        self.code_entries[idx].insert(0, content[-1])
-                    if idx < 5: self.code_entries[idx+1].focus_set()
+            self.team_code = ""
+            self.individual_code = ""
+            self.is_individual = False
 
-            def key_press(event, idx=i):
-                if event.keysym == "BackSpace":
-                    if len(self.code_entries[idx].get()) == 0 and idx > 0:
-                        self.code_entries[idx-1].focus_set()
-                        self.code_entries[idx-1].delete(0, tk.END)
-                        
-            entry.bind("<KeyRelease>", key_release)
-            entry.bind("<KeyPress>", key_press)
+            self._polling_active = False
+            self._stop_event = threading.Event()
+            self.setup_ui()
+            self._start_polling()
 
-        self.code_entries[0].focus_set()
-        
-        btn_frame = tk.Frame(frame, bg=self.c_cyan, pady=15, cursor="hand2")
-        btn_frame.pack(fill=tk.X)
-        btn_label = tk.Label(btn_frame, text="◎ NEXT", fg="black", bg=self.c_cyan, font=self.f_btn)
-        btn_label.pack()
+        def destroy(self):
+            self._stop_event.set()
+            super().destroy()
 
-        link_label = tk.Label(frame, text="Don't have a team? Register your asset here.", fg=self.c_cyan, bg=self.c_card_bg, font=("Arial", 10, "underline"), cursor="hand2")
-        link_label.pack(pady=(15, 0))
-        def go_to_individual(e): self.show_screen("INDIVIDUAL_CODE")
-        link_label.bind("<Button-1>", go_to_individual)
+        def setup_ui(self):
+            # Main Content Area
+            main_content = tk.Frame(self, bg=self.c_bg_main)
+            main_content.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-        self.status_label_team = tk.Label(frame, text="", fg=self.c_gray, bg=self.c_card_bg, font=("Arial", 10))
-        self.status_label_team.pack(pady=(16, 0))
-        
-        def on_click(e): self._validate_team_code()
-        btn_frame.bind("<Button-1>", on_click)
-        btn_label.bind("<Button-1>", on_click)
-        
-        return frame
+            container = tk.Frame(main_content, bg=self.c_bg_main)
+            container.place(relx=0.5, rely=0.45, anchor=tk.CENTER)
 
-    def _create_metadata_screen(self):
-        frame = tk.Frame(self.card, bg=self.c_card_bg)
-        
-        tk.Label(frame, text="DEVICE IDENTITY", fg=self.c_white, bg=self.c_card_bg, font=self.f_card_title).pack()
-        tk.Label(frame, text="Configure how this asset appears on your dashboard", fg=self.c_gray, bg=self.c_card_bg, font=self.f_card_sub).pack(pady=(5, 30))
-        
-        # User Name
-        tk.Label(frame, text="USER NAME", fg=self.c_cyan, bg=self.c_card_bg, font=self.f_badge).pack(anchor="w")
-        u_frame = tk.Frame(frame, bg=self.c_input_bg, highlightbackground=self.c_input_border, highlightthickness=1)
-        u_frame.pack(fill=tk.X, pady=(10, 20))
-        self.user_entry = tk.Entry(u_frame, fg=self.c_white, bg=self.c_input_bg, font=self.f_normal, bd=0, highlightthickness=0, insertbackground=self.c_cyan)
-        self.user_entry.pack(fill=tk.X, padx=15, pady=10)
-        self.user_entry.insert(0, self.zw_client.operator_username)
+            title_label = tk.Label(container, text="Sentinel Agent", fg=self.c_white, bg=self.c_bg_main, font=("Arial", 36, "bold italic"))
+            title_label.pack(pady=(0, 20))
 
-        # Device Name
-        tk.Label(frame, text="DEVICE / ASSET NAME", fg=self.c_cyan, bg=self.c_card_bg, font=self.f_badge).pack(anchor="w")
-        d_frame = tk.Frame(frame, bg=self.c_input_bg, highlightbackground=self.c_input_border, highlightthickness=1)
-        d_frame.pack(fill=tk.X, pady=(10, 40))
-        self.device_entry = tk.Entry(d_frame, fg=self.c_white, bg=self.c_input_bg, font=self.f_normal, bd=0, highlightthickness=0, insertbackground=self.c_cyan)
-        self.device_entry.pack(fill=tk.X, padx=15, pady=10)
-        self.device_entry.insert(0, self.zw_client.asset_name)
+            # Center Card
+            self.card = tk.Frame(container, bg=self.c_card_bg, highlightbackground=self.c_cyan, highlightcolor=self.c_cyan, highlightthickness=1, padx=60, pady=60)
+            self.card.pack()
 
-        btn_frame = tk.Frame(frame, bg=self.c_cyan, pady=15, cursor="hand2")
-        btn_frame.pack(fill=tk.X)
-        btn_label = tk.Label(btn_frame, text="◎ COMPLETE ENROLLMENT", fg="black", bg=self.c_cyan, font=self.f_btn)
-        btn_label.pack()
+            # Create screens as frames inside self.card
+            self.screens = {}
+            self.screens["TEAM_CODE"] = self._create_team_code_screen()
+            self.screens["INDIVIDUAL_CODE"] = self._create_individual_code_screen()
+            self.screens["METADATA"] = self._create_metadata_screen()
+            self.screens["PENDING"] = self._create_pending_screen()
 
-        self.status_label_meta = tk.Label(frame, text="", fg=self.c_gray, bg=self.c_card_bg, font=("Arial", 10))
-        self.status_label_meta.pack(pady=(16, 0))
+            self.show_screen(self.state)
 
-        def on_click(e): self._submit_enrollment()
-        btn_frame.bind("<Button-1>", on_click)
-        btn_label.bind("<Button-1>", on_click)
-        
-        return frame
-
-    def _create_pending_screen(self):
-        frame = tk.Frame(self.card, bg=self.c_card_bg)
-        
-        tk.Label(frame, text="ENROLLMENT PENDING", fg=self.c_cyan, bg=self.c_card_bg, font=self.f_card_title).pack()
-        tk.Label(frame, text="Waiting for admin approval...", fg=self.c_white, bg=self.c_card_bg, font=self.f_card_sub).pack(pady=(20, 40))
-        
-        # Loading animation (simulated)
-        self.loader = tk.Label(frame, text="⠿", fg=self.c_cyan, bg=self.c_card_bg, font=("Arial", 48))
-        self.loader.pack()
-        
-        self.status_label_pending = tk.Label(frame, text="Your request has been submitted successfully.", fg=self.c_gray, bg=self.c_card_bg, font=self.f_normal)
-        self.status_label_pending.pack(pady=(30, 0))
-        
-        def on_cancel():
-            self.zw_client.cancel_join_request() # notify server & clear local state
-            self.show_screen("TEAM_CODE")
-            
-        cancel_btn = tk.Button(frame, text="Cancel Request", bg=self.c_card_bg, fg=self.c_gray, font=self.f_normal, bd=0, activebackground=self.c_card_bg, activeforeground=self.c_white, cursor="hand2", command=on_cancel)
-        cancel_btn.pack(pady=(20, 0))
-        
-        return frame
-
-    def _validate_team_code(self):
-        code = "".join(e.get().strip() for e in self.code_entries)
-        if len(code) != 6:
-            self.status_label_team.config(text="Please enter a 6-digit code", fg="#f87171")
-            return
-        
-        self.team_code = code
-        self.show_screen("METADATA")
-
-    def _create_individual_code_screen(self):
-        frame = tk.Frame(self.card, bg=self.c_card_bg)
-        
-        # Header
-        header_frame = tk.Frame(frame, bg=self.c_card_bg)
-        header_frame.pack(fill=tk.X, pady=(0, 20))
-        
-        canvas_line = tk.Canvas(header_frame, height=20, width=550, bg=self.c_card_bg, highlightthickness=0)
-        canvas_line.pack()
-        canvas_line.create_line(50, 10, 180, 10, fill=self.c_card_border)
-        canvas_line.create_text(275, 10, text="[ INDIVIDUAL ENROLLMENT ]", fill=self.c_white, font=self.f_card_header)
-        canvas_line.create_line(390, 10, 500, 10, fill=self.c_card_border)
-        
-        tk.Label(frame, text="WELCOME TO ZEROWATCH SENTINEL AGENT", fg=self.c_white, bg=self.c_card_bg, font=self.f_card_title).pack()
-        tk.Label(frame, text="Premium Individual Registration", fg=self.c_white, bg=self.c_card_bg, font=self.f_card_sub).pack(pady=(5, 40))
-        
-        tk.Label(frame, text="ENTER REGISTRATION CODE", fg=self.c_cyan, bg=self.c_card_bg, font=self.f_badge).pack(pady=(0, 18))
-        
-        input_frame = tk.Frame(frame, bg=self.c_card_bg)
-        input_frame.pack(pady=(0, 40))
-        
-        self.indiv_entries = []
-        for i in range(6):
-            f = tk.Frame(input_frame, bg=self.c_input_bg, highlightbackground=self.c_cyan, highlightthickness=1, width=55, height=65)
-            f.pack(side=tk.LEFT, padx=(0, 10))
-            f.pack_propagate(False)
-            entry = tk.Entry(f, fg=self.c_cyan, bg=self.c_input_bg, font=self.f_input, justify='center', bd=0, highlightthickness=0, insertbackground=self.c_cyan)
-            entry.pack(expand=True, fill=tk.BOTH, pady=12)
-            self.indiv_entries.append(entry)
-            
-            def key_release(event, idx=i):
-                if event.keysym in ("BackSpace", "Left", "Right", "Tab"): return
-                content = self.indiv_entries[idx].get()
-                if len(content) > 0:
-                    if len(content) > 1:
-                        self.indiv_entries[idx].delete(0, tk.END)
-                        self.indiv_entries[idx].insert(0, content[-1])
-                    if idx < 5: self.indiv_entries[idx+1].focus_set()
-
-            def key_press(event, idx=i):
-                if event.keysym == "BackSpace":
-                    if len(self.indiv_entries[idx].get()) == 0 and idx > 0:
-                        self.indiv_entries[idx-1].focus_set()
-                        self.indiv_entries[idx-1].delete(0, tk.END)
-                        
-            entry.bind("<KeyRelease>", key_release)
-            entry.bind("<KeyPress>", key_press)
-
-        self.indiv_entries[0].focus_set()
-        
-        btn_frame = tk.Frame(frame, bg=self.c_cyan, pady=15, cursor="hand2")
-        btn_frame.pack(fill=tk.X)
-        btn_label = tk.Label(btn_frame, text="◎ NEXT", fg="black", bg=self.c_cyan, font=self.f_btn)
-        btn_label.pack()
-
-        link_label = tk.Label(frame, text="Back to Team Registration", fg=self.c_cyan, bg=self.c_card_bg, font=("Arial", 10, "underline"), cursor="hand2")
-        link_label.pack(pady=(15, 0))
-        def go_to_team(e): self.show_screen("TEAM_CODE")
-        link_label.bind("<Button-1>", go_to_team)
-
-        self.status_label_indiv = tk.Label(frame, text="", fg=self.c_gray, bg=self.c_card_bg, font=("Arial", 10))
-        self.status_label_indiv.pack(pady=(16, 0))
-        
-        def on_click(e): self._validate_individual_code()
-        btn_frame.bind("<Button-1>", on_click)
-        btn_label.bind("<Button-1>", on_click)
-        
-        return frame
-
-    def _validate_individual_code(self):
-        code = "".join(e.get().strip() for e in self.indiv_entries)
-        if len(code) != 6:
-            self.status_label_indiv.config(text="Please enter a 6-digit code", fg="#f87171")
-            return
-        
-        self.individual_code = code
-        self.is_individual = True
-        self.show_screen("METADATA")
-
-
-    def _submit_enrollment(self):
-        if getattr(self, "_submitting", False):
-            return
-            
-        u_name = self.user_entry.get().strip()
-        d_name = self.device_entry.get().strip()
-        
-        if not u_name or not d_name:
-            self.status_label_meta.config(text="Both names are required", fg="#f87171")
-            return
-
-        self.zw_client.operator_username = u_name
-        self.zw_client.asset_name = d_name
-        
-        # Run join request in background
-        self.status_label_meta.config(text="Connecting to server...", fg=self.c_cyan)
-        self._submitting = True
-        threading.Thread(target=self._run_join, daemon=True).start()
-
-    def _run_join(self):
-        try:
-            if getattr(self, "is_individual", False):
-                res = self.zw_client.request_individual_join(self.individual_code)
-                if res.get("success") and res.get("jwt"):
-                    self.after(0, self._on_success)
+        def show_screen(self, state):
+            self.state = state
+            for name, frame in self.screens.items():
+                if name == state:
+                    frame.pack(fill=tk.BOTH, expand=True)
                 else:
-                    msg = res.get("message", "Registration failed")
-                    self.after(0, lambda: self.status_label_meta.config(text=msg, fg="#f87171"))
-                self._submitting = False
+                    frame.pack_forget()
+
+        def _create_team_code_screen(self):
+            frame = tk.Frame(self.card, bg=self.c_card_bg)
+
+            # Header
+            header_frame = tk.Frame(frame, bg=self.c_card_bg)
+            header_frame.pack(fill=tk.X, pady=(0, 20))
+
+            canvas_line = tk.Canvas(header_frame, height=20, width=550, bg=self.c_card_bg, highlightthickness=0)
+            canvas_line.pack()
+            canvas_line.create_line(50, 10, 180, 10, fill=self.c_card_border)
+            canvas_line.create_text(275, 10, text="[ DEVICE ENROLLMENT ]", fill=self.c_white, font=self.f_card_header)
+            canvas_line.create_line(370, 10, 500, 10, fill=self.c_card_border)
+
+            tk.Label(frame, text="WELCOME TO ZEROWATCH SENTINEL AGENT", fg=self.c_white, bg=self.c_card_bg, font=self.f_card_title).pack()
+            tk.Label(frame, text="Enterprise Asset Monitoring", fg=self.c_white, bg=self.c_card_bg, font=self.f_card_sub).pack(pady=(5, 40))
+
+            tk.Label(frame, text="ENTER TEAM CODE", fg=self.c_cyan, bg=self.c_card_bg, font=self.f_badge).pack(pady=(0, 18))
+
+            input_frame = tk.Frame(frame, bg=self.c_card_bg)
+            input_frame.pack(pady=(0, 40))
+
+            self.code_entries = []
+            for i in range(6):
+                f = tk.Frame(input_frame, bg=self.c_input_bg, highlightbackground=self.c_cyan, highlightthickness=1, width=55, height=65)
+                f.pack(side=tk.LEFT, padx=(0, 10))
+                f.pack_propagate(False)
+                entry = tk.Entry(f, fg=self.c_cyan, bg=self.c_input_bg, font=self.f_input, justify='center', bd=0, highlightthickness=0, insertbackground=self.c_cyan)
+                entry.pack(expand=True, fill=tk.BOTH, pady=12)
+                self.code_entries.append(entry)
+
+                def key_release(event, idx=i):
+                    if event.keysym in ("BackSpace", "Left", "Right", "Tab"): return
+                    content = self.code_entries[idx].get()
+                    if len(content) > 0:
+                        if len(content) > 1:
+                            self.code_entries[idx].delete(0, tk.END)
+                            self.code_entries[idx].insert(0, content[-1])
+                        if idx < 5: self.code_entries[idx+1].focus_set()
+
+                def key_press(event, idx=i):
+                    if event.keysym == "BackSpace":
+                        if len(self.code_entries[idx].get()) == 0 and idx > 0:
+                            self.code_entries[idx-1].focus_set()
+                            self.code_entries[idx-1].delete(0, tk.END)
+
+                entry.bind("<KeyRelease>", key_release)
+                entry.bind("<KeyPress>", key_press)
+
+            self.code_entries[0].focus_set()
+
+            btn_frame = tk.Frame(frame, bg=self.c_cyan, pady=15, cursor="hand2")
+            btn_frame.pack(fill=tk.X)
+            btn_label = tk.Label(btn_frame, text="◎ NEXT", fg="black", bg=self.c_cyan, font=self.f_btn)
+            btn_label.pack()
+
+            link_label = tk.Label(frame, text="Don't have a team? Register your asset here.", fg=self.c_cyan, bg=self.c_card_bg, font=("Arial", 10, "underline"), cursor="hand2")
+            link_label.pack(pady=(15, 0))
+            def go_to_individual(e): self.show_screen("INDIVIDUAL_CODE")
+            link_label.bind("<Button-1>", go_to_individual)
+
+            self.status_label_team = tk.Label(frame, text="", fg=self.c_gray, bg=self.c_card_bg, font=("Arial", 10))
+            self.status_label_team.pack(pady=(16, 0))
+
+            def on_click(e): self._validate_team_code()
+            btn_frame.bind("<Button-1>", on_click)
+            btn_label.bind("<Button-1>", on_click)
+
+            return frame
+
+        def _create_metadata_screen(self):
+            frame = tk.Frame(self.card, bg=self.c_card_bg)
+
+            tk.Label(frame, text="DEVICE IDENTITY", fg=self.c_white, bg=self.c_card_bg, font=self.f_card_title).pack()
+            tk.Label(frame, text="Configure how this asset appears on your dashboard", fg=self.c_gray, bg=self.c_card_bg, font=self.f_card_sub).pack(pady=(5, 30))
+
+            # User Name
+            tk.Label(frame, text="USER NAME", fg=self.c_cyan, bg=self.c_card_bg, font=self.f_badge).pack(anchor="w")
+            u_frame = tk.Frame(frame, bg=self.c_input_bg, highlightbackground=self.c_input_border, highlightthickness=1)
+            u_frame.pack(fill=tk.X, pady=(10, 20))
+            self.user_entry = tk.Entry(u_frame, fg=self.c_white, bg=self.c_input_bg, font=self.f_normal, bd=0, highlightthickness=0, insertbackground=self.c_cyan)
+            self.user_entry.pack(fill=tk.X, padx=15, pady=10)
+            self.user_entry.insert(0, self.zw_client.operator_username)
+
+            # Device Name
+            tk.Label(frame, text="DEVICE / ASSET NAME", fg=self.c_cyan, bg=self.c_card_bg, font=self.f_badge).pack(anchor="w")
+            d_frame = tk.Frame(frame, bg=self.c_input_bg, highlightbackground=self.c_input_border, highlightthickness=1)
+            d_frame.pack(fill=tk.X, pady=(10, 40))
+            self.device_entry = tk.Entry(d_frame, fg=self.c_white, bg=self.c_input_bg, font=self.f_normal, bd=0, highlightthickness=0, insertbackground=self.c_cyan)
+            self.device_entry.pack(fill=tk.X, padx=15, pady=10)
+            self.device_entry.insert(0, self.zw_client.asset_name)
+
+            btn_frame = tk.Frame(frame, bg=self.c_cyan, pady=15, cursor="hand2")
+            btn_frame.pack(fill=tk.X)
+            btn_label = tk.Label(btn_frame, text="◎ COMPLETE ENROLLMENT", fg="black", bg=self.c_cyan, font=self.f_btn)
+            btn_label.pack()
+
+            self.status_label_meta = tk.Label(frame, text="", fg=self.c_gray, bg=self.c_card_bg, font=("Arial", 10))
+            self.status_label_meta.pack(pady=(16, 0))
+
+            def on_click(e): self._submit_enrollment()
+            btn_frame.bind("<Button-1>", on_click)
+            btn_label.bind("<Button-1>", on_click)
+
+            return frame
+
+        def _create_pending_screen(self):
+            frame = tk.Frame(self.card, bg=self.c_card_bg)
+
+            tk.Label(frame, text="ENROLLMENT PENDING", fg=self.c_cyan, bg=self.c_card_bg, font=self.f_card_title).pack()
+            tk.Label(frame, text="Waiting for admin approval...", fg=self.c_white, bg=self.c_card_bg, font=self.f_card_sub).pack(pady=(20, 40))
+
+            # Loading animation (simulated)
+            self.loader = tk.Label(frame, text="⠿", fg=self.c_cyan, bg=self.c_card_bg, font=("Arial", 48))
+            self.loader.pack()
+
+            self.status_label_pending = tk.Label(frame, text="Your request has been submitted successfully.", fg=self.c_gray, bg=self.c_card_bg, font=self.f_normal)
+            self.status_label_pending.pack(pady=(30, 0))
+
+            def on_cancel():
+                self.zw_client.cancel_join_request() # notify server & clear local state
+                self.show_screen("TEAM_CODE")
+
+            cancel_btn = tk.Button(frame, text="Cancel Request", bg=self.c_card_bg, fg=self.c_gray, font=self.f_normal, bd=0, activebackground=self.c_card_bg, activeforeground=self.c_white, cursor="hand2", command=on_cancel)
+            cancel_btn.pack(pady=(20, 0))
+
+            return frame
+
+        def _validate_team_code(self):
+            code = "".join(e.get().strip() for e in self.code_entries)
+            if len(code) != 6:
+                self.status_label_team.config(text="Please enter a 6-digit code", fg="#f87171")
                 return
 
-            res = self.zw_client.request_join(self.team_code)
-            if res.get("success"):
-                if res.get("status") == "approved":
-                    self.after(0, self._on_success)
-                else:
-                    self.after(0, lambda: self._goto_pending())
-            else:
-                msg = res.get("message", "Network error")
-                self.after(0, lambda: self.status_label_meta.config(text=msg, fg="#f87171"))
-        finally:
-            self._submitting = False
+            self.team_code = code
+            self.show_screen("METADATA")
 
-    def _goto_pending(self):
-        self.show_screen("PENDING")
-        self._start_polling()
+        def _create_individual_code_screen(self):
+            frame = tk.Frame(self.card, bg=self.c_card_bg)
 
-    def _start_polling(self):
-        if self._polling_active:
-            return
-        self._polling_active = True
-        self._stop_event.clear()
+            # Header
+            header_frame = tk.Frame(frame, bg=self.c_card_bg)
+            header_frame.pack(fill=tk.X, pady=(0, 20))
 
-        def poll():
-            while not self._stop_event.is_set(): # Keep polling even if not in PENDING, to handle auto-routing if server comes back
-                res = self.zw_client.refresh_join_status_once()
-                if res.get("status") == "approved":
-                    self.after(0, self._on_success)
-                    break
-                elif res.get("status") == "denied":
-                    if self.state == "PENDING":
-                        self.after(0, lambda: self._on_denied(res.get("reason")))
-                elif res.get("status") == "unknown":
-                    pass
-                
-                # Check sleep in small increments
-                for _ in range(20):
-                    if self._stop_event.is_set():
-                        break
-                    time.sleep(0.5)
-        threading.Thread(target=poll, daemon=True).start()
+            canvas_line = tk.Canvas(header_frame, height=20, width=550, bg=self.c_card_bg, highlightthickness=0)
+            canvas_line.pack()
+            canvas_line.create_line(50, 10, 180, 10, fill=self.c_card_border)
+            canvas_line.create_text(275, 10, text="[ INDIVIDUAL ENROLLMENT ]", fill=self.c_white, font=self.f_card_header)
+            canvas_line.create_line(390, 10, 500, 10, fill=self.c_card_border)
 
-    def _on_success(self):
-        """Handle successful enrollment: transition to dashboard and setup persistence in background."""
-        if getattr(self, "_enrollment_completed", False):
-            return
-        self._enrollment_completed = True
+            tk.Label(frame, text="WELCOME TO ZEROWATCH SENTINEL AGENT", fg=self.c_white, bg=self.c_card_bg, font=self.f_card_title).pack()
+            tk.Label(frame, text="Premium Individual Registration", fg=self.c_white, bg=self.c_card_bg, font=self.f_card_sub).pack(pady=(5, 40))
 
-        # 1. Immediate UI transition to Dashboard
-        self.master.show_dashboard()
+            tk.Label(frame, text="ENTER REGISTRATION CODE", fg=self.c_cyan, bg=self.c_card_bg, font=self.f_badge).pack(pady=(0, 18))
 
-        # 2. Heavy system tasks in a background thread to prevent UI freeze
-        def _post_enrollment_tasks():
-            _append_gui_log(self.zw_client.base_dir, "Starting post-enrollment system integration...")
-            
-            # Register startup persistence so daemon survives reboots
-            try:
-                task_ok = register_task_scheduler()
-                if not task_ok:
-                    register_startup_registry()
-            except Exception as exc:
-                logging.warning("Post-enrollment persistence registration failed: %s", exc)
+            input_frame = tk.Frame(frame, bg=self.c_card_bg)
+            input_frame.pack(pady=(0, 40))
 
-            # Spawn the background daemon process (detached, survives window close)
-            try:
-                if not _is_daemon_running():
-                    started, pid = _spawn_daemon_process()
-                    if started:
-                        logging.info("Post-enrollment daemon spawned (pid=%s).", pid)
-                    else:
-                        logging.warning("Post-enrollment daemon spawn returned no PID.")
-            except Exception as exc:
-                logging.warning("Post-enrollment daemon spawn failed: %s", exc)
-                
-            _append_gui_log(self.zw_client.base_dir, "Post-enrollment integration completed.")
-
-        threading.Thread(target=_post_enrollment_tasks, daemon=True).start()
-
-    def _on_denied(self, reason):
-        self.show_screen("TEAM_CODE")
-        self.status_label_team.config(text=f"Denied: {reason}", fg="#f87171")
-
-class DashboardFrame(tk.Frame):
-    def __init__(self, master, zw_client):
-        super().__init__(master)
-        self.zw_client = zw_client
-        
-        # Colors based on the ZeroWatch UI
-        self.c_bg_base = "#0d0f14"      # Main background
-        self.c_bg_sidebar = "#00011e"   # Sidebar background
-        self.c_bg_card = "#0d0f14"      # Card background
-        self.c_border = "#2a2d3d"       # Borders
-        self.c_white = "#ffffff"        # Primary text
-        self.c_gray = "#8b949e"         # Secondary text
-        self.c_cyan = "#00e5ff"         # Accent cyan
-        self.c_cyan_dark = "#005c66"    # Dark cyan for active states
-        self.c_red = "#f85149"          # Critical
-        self.c_orange = "#d29922"       # High
-        self.c_yellow = "#ffd33d"       # Medium
-        self.c_green = "#2ea043"        # System online/Resolved
-        
-        # Fonts
-        self.f_menu = ("Arial", 10, "bold")
-        self.f_card_sub = ("Arial", 12)
-        self.f_metric_val = ("Arial", 22, "bold")
-        self.f_metric_label = ("Arial", 9, "bold")
-        self.f_normal_bold = ("Arial", 10, "bold")
-        self.f_normal = ("Arial", 10)
-        self.f_small = ("Arial", 8)
-        
-        self.metric_labels = {}
-        self.metric_cards = {}
-        self.cve_tables = {}
-        self.bar_chart_widgets = {}
-        self.pie_chart_widgets = {}
-        self.line_chart_widgets = {}
-        self.distribution_chart = {}
-
-        self.setup_layout()
-        self.build_sidebar()
-        self.build_main_area()
-        
-        # Responsive binding
-        self.bind("<Configure>", self.on_window_resize)
-        
-        # Load cached data immediately for zero-latency startup
-        cached = self.zw_client._load_dashboard_cache()
-        if cached:
-            info = cached.get("data", {})
-            stats = info.get("stats", {}) or {}
-            self.after(50, lambda: self._update_ui(info, stats, status="Offline (Cached)"))
-        
-        # Initial data fetch
-        self.after(200, self.fetch_dashboard_data)
-
-    def on_window_resize(self, event):
-        if event.widget == self:
-            width = event.width
-            if width < 800:
-                self.sidebar.grid_remove()
-            else:
-                self.sidebar.grid()
-            self.refresh_responsive_layout(width)
-
-    def refresh_responsive_layout(self, width):
-        if width < 1000:
-            cols_metrics = 3
-            cols_charts = 1
-        elif width < 1400:
-            cols_metrics = 4
-            cols_charts = 2
-        else:
-            cols_metrics = 6
-            cols_charts = 2
-            
-        if hasattr(self, 'metrics_frame'):
+            self.indiv_entries = []
             for i in range(6):
-                self.metrics_frame.grid_columnconfigure(i, weight=0, uniform="")
-            for i in range(cols_metrics):
-                self.metrics_frame.grid_columnconfigure(i, weight=1, uniform="metric")
-            for i, key in enumerate(["products", "open", "ignored", "resolved", "resolution_spd", "avg_cvss"]):
-                card = self.metric_cards.get(key)
+                f = tk.Frame(input_frame, bg=self.c_input_bg, highlightbackground=self.c_cyan, highlightthickness=1, width=55, height=65)
+                f.pack(side=tk.LEFT, padx=(0, 10))
+                f.pack_propagate(False)
+                entry = tk.Entry(f, fg=self.c_cyan, bg=self.c_input_bg, font=self.f_input, justify='center', bd=0, highlightthickness=0, insertbackground=self.c_cyan)
+                entry.pack(expand=True, fill=tk.BOTH, pady=12)
+                self.indiv_entries.append(entry)
+
+                def key_release(event, idx=i):
+                    if event.keysym in ("BackSpace", "Left", "Right", "Tab"): return
+                    content = self.indiv_entries[idx].get()
+                    if len(content) > 0:
+                        if len(content) > 1:
+                            self.indiv_entries[idx].delete(0, tk.END)
+                            self.indiv_entries[idx].insert(0, content[-1])
+                        if idx < 5: self.indiv_entries[idx+1].focus_set()
+
+                def key_press(event, idx=i):
+                    if event.keysym == "BackSpace":
+                        if len(self.indiv_entries[idx].get()) == 0 and idx > 0:
+                            self.indiv_entries[idx-1].focus_set()
+                            self.indiv_entries[idx-1].delete(0, tk.END)
+
+                entry.bind("<KeyRelease>", key_release)
+                entry.bind("<KeyPress>", key_press)
+
+            self.indiv_entries[0].focus_set()
+
+            btn_frame = tk.Frame(frame, bg=self.c_cyan, pady=15, cursor="hand2")
+            btn_frame.pack(fill=tk.X)
+            btn_label = tk.Label(btn_frame, text="◎ NEXT", fg="black", bg=self.c_cyan, font=self.f_btn)
+            btn_label.pack()
+
+            link_label = tk.Label(frame, text="Back to Team Registration", fg=self.c_cyan, bg=self.c_card_bg, font=("Arial", 10, "underline"), cursor="hand2")
+            link_label.pack(pady=(15, 0))
+            def go_to_team(e): self.show_screen("TEAM_CODE")
+            link_label.bind("<Button-1>", go_to_team)
+
+            self.status_label_indiv = tk.Label(frame, text="", fg=self.c_gray, bg=self.c_card_bg, font=("Arial", 10))
+            self.status_label_indiv.pack(pady=(16, 0))
+
+            def on_click(e): self._validate_individual_code()
+            btn_frame.bind("<Button-1>", on_click)
+            btn_label.bind("<Button-1>", on_click)
+
+            return frame
+
+        def _validate_individual_code(self):
+            code = "".join(e.get().strip() for e in self.indiv_entries)
+            if len(code) != 6:
+                self.status_label_indiv.config(text="Please enter a 6-digit code", fg="#f87171")
+                return
+
+            self.individual_code = code
+            self.is_individual = True
+            self.show_screen("METADATA")
+
+
+        def _submit_enrollment(self):
+            if getattr(self, "_submitting", False):
+                return
+
+            u_name = self.user_entry.get().strip()
+            d_name = self.device_entry.get().strip()
+
+            if not u_name or not d_name:
+                self.status_label_meta.config(text="Both names are required", fg="#f87171")
+                return
+
+            self.zw_client.operator_username = u_name
+            self.zw_client.asset_name = d_name
+
+            # Run join request in background
+            self.status_label_meta.config(text="Connecting to server...", fg=self.c_cyan)
+            self._submitting = True
+            threading.Thread(target=self._run_join, daemon=True).start()
+
+        def _run_join(self):
+            try:
+                if getattr(self, "is_individual", False):
+                    res = self.zw_client.request_individual_join(self.individual_code)
+                    if res.get("success") and res.get("jwt"):
+                        self.after(0, self._on_success)
+                    else:
+                        msg = res.get("message", "Registration failed")
+                        self.after(0, lambda: self.status_label_meta.config(text=msg, fg="#f87171"))
+                    self._submitting = False
+                    return
+
+                res = self.zw_client.request_join(self.team_code)
+                if res.get("success"):
+                    if res.get("status") == "approved":
+                        self.after(0, self._on_success)
+                    else:
+                        self.after(0, lambda: self._goto_pending())
+                else:
+                    msg = res.get("message", "Network error")
+                    self.after(0, lambda: self.status_label_meta.config(text=msg, fg="#f87171"))
+            finally:
+                self._submitting = False
+
+        def _goto_pending(self):
+            self.show_screen("PENDING")
+            self._start_polling()
+
+        def _start_polling(self):
+            if self._polling_active:
+                return
+            self._polling_active = True
+            self._stop_event.clear()
+
+            def poll():
+                while not self._stop_event.is_set(): # Keep polling even if not in PENDING, to handle auto-routing if server comes back
+                    res = self.zw_client.refresh_join_status_once()
+                    if res.get("status") == "approved":
+                        self.after(0, self._on_success)
+                        break
+                    elif res.get("status") == "denied":
+                        if self.state == "PENDING":
+                            self.after(0, lambda: self._on_denied(res.get("reason")))
+                    elif res.get("status") == "unknown":
+                        pass
+
+                    # Check sleep in small increments
+                    for _ in range(20):
+                        if self._stop_event.is_set():
+                            break
+                        time.sleep(0.5)
+            threading.Thread(target=poll, daemon=True).start()
+
+        def _on_success(self):
+            """Handle successful enrollment: transition to dashboard and setup persistence in background."""
+            if getattr(self, "_enrollment_completed", False):
+                return
+            self._enrollment_completed = True
+
+            # 1. Immediate UI transition to Dashboard
+            self.master.show_dashboard()
+
+            # 2. Heavy system tasks in a background thread to prevent UI freeze
+            def _post_enrollment_tasks():
+                _append_gui_log(self.zw_client.base_dir, "Starting post-enrollment system integration...")
+
+                # Register startup persistence so daemon survives reboots
+                try:
+                    task_ok = register_task_scheduler()
+                    if not task_ok:
+                        register_startup_registry()
+                except Exception as exc:
+                    logging.warning("Post-enrollment persistence registration failed: %s", exc)
+
+                # Spawn the background daemon process (detached, survives window close)
+                try:
+                    if not _is_daemon_running():
+                        started, pid = _spawn_daemon_process()
+                        if started:
+                            logging.info("Post-enrollment daemon spawned (pid=%s).", pid)
+                        else:
+                            logging.warning("Post-enrollment daemon spawn returned no PID.")
+                except Exception as exc:
+                    logging.warning("Post-enrollment daemon spawn failed: %s", exc)
+
+                _append_gui_log(self.zw_client.base_dir, "Post-enrollment integration completed.")
+
+            threading.Thread(target=_post_enrollment_tasks, daemon=True).start()
+
+        def _on_denied(self, reason):
+            self.show_screen("TEAM_CODE")
+            self.status_label_team.config(text=f"Denied: {reason}", fg="#f87171")
+
+    class DashboardFrame(tk.Frame):
+        def __init__(self, master, zw_client):
+            super().__init__(master)
+            self.zw_client = zw_client
+
+            # Colors based on the ZeroWatch UI
+            self.c_bg_base = "#0d0f14"      # Main background
+            self.c_bg_sidebar = "#00011e"   # Sidebar background
+            self.c_bg_card = "#0d0f14"      # Card background
+            self.c_border = "#2a2d3d"       # Borders
+            self.c_white = "#ffffff"        # Primary text
+            self.c_gray = "#8b949e"         # Secondary text
+            self.c_cyan = "#00e5ff"         # Accent cyan
+            self.c_cyan_dark = "#005c66"    # Dark cyan for active states
+            self.c_red = "#f85149"          # Critical
+            self.c_orange = "#d29922"       # High
+            self.c_yellow = "#ffd33d"       # Medium
+            self.c_green = "#2ea043"        # System online/Resolved
+
+            # Fonts
+            self.f_menu = ("Arial", 10, "bold")
+            self.f_card_sub = ("Arial", 12)
+            self.f_metric_val = ("Arial", 22, "bold")
+            self.f_metric_label = ("Arial", 9, "bold")
+            self.f_normal_bold = ("Arial", 10, "bold")
+            self.f_normal = ("Arial", 10)
+            self.f_small = ("Arial", 8)
+
+            self.metric_labels = {}
+            self.metric_cards = {}
+            self.cve_tables = {}
+            self.bar_chart_widgets = {}
+            self.pie_chart_widgets = {}
+            self.line_chart_widgets = {}
+            self.distribution_chart = {}
+
+            self.setup_layout()
+            self.build_sidebar()
+            self.build_main_area()
+
+            # Responsive binding
+            self.bind("<Configure>", self.on_window_resize)
+
+            # Load cached data immediately for zero-latency startup
+            cached = self.zw_client._load_dashboard_cache()
+            if cached:
+                info = cached.get("data", {})
+                stats = info.get("stats", {}) or {}
+                self.after(50, lambda: self._update_ui(info, stats, status="Offline (Cached)"))
+
+            # Initial data fetch
+            self.after(200, self.fetch_dashboard_data)
+
+        def on_window_resize(self, event):
+            if event.widget == self:
+                width = event.width
+                if width < 800:
+                    self.sidebar.grid_remove()
+                else:
+                    self.sidebar.grid()
+                self.refresh_responsive_layout(width)
+
+        def refresh_responsive_layout(self, width):
+            if width < 1000:
+                cols_metrics = 3
+                cols_charts = 1
+            elif width < 1400:
+                cols_metrics = 4
+                cols_charts = 2
+            else:
+                cols_metrics = 6
+                cols_charts = 2
+
+            if hasattr(self, 'metrics_frame'):
+                for i in range(6):
+                    self.metrics_frame.grid_columnconfigure(i, weight=0, uniform="")
+                for i in range(cols_metrics):
+                    self.metrics_frame.grid_columnconfigure(i, weight=1, uniform="metric")
+                for i, key in enumerate(["products", "open", "ignored", "resolved", "resolution_spd", "avg_cvss"]):
+                    card = self.metric_cards.get(key)
+                    if card:
+                        r = i // cols_metrics
+                        c = i % cols_metrics
+                        card.grid(row=r, column=c, sticky="nsew", padx=5, pady=5)
+
+            self.adjust_chart_rows(cols_charts)
+
+        def adjust_chart_rows(self, cols):
+            chart_widgets = [
+                getattr(self, 'bar_chart_card', None), 
+                getattr(self, 'pie_chart_card', None), 
+                getattr(self, 'dist_chart_card', None), 
+                getattr(self, 'line_chart_card', None)
+            ]
+            if cols == 2:
+                self.charts_container.grid_columnconfigure(0, weight=1, uniform="group1")
+                self.charts_container.grid_columnconfigure(1, weight=1, uniform="group1")
+            else:
+                self.charts_container.grid_columnconfigure(0, weight=1, uniform="")
+                self.charts_container.grid_columnconfigure(1, weight=0, uniform="")
+
+            for i, card in enumerate(chart_widgets):
                 if card:
-                    r = i // cols_metrics
-                    c = i % cols_metrics
+                    r = i // cols
+                    c = i % cols
                     card.grid(row=r, column=c, sticky="nsew", padx=5, pady=5)
 
-        self.adjust_chart_rows(cols_charts)
-
-    def adjust_chart_rows(self, cols):
-        chart_widgets = [
-            getattr(self, 'bar_chart_card', None), 
-            getattr(self, 'pie_chart_card', None), 
-            getattr(self, 'dist_chart_card', None), 
-            getattr(self, 'line_chart_card', None)
-        ]
-        if cols == 2:
-            self.charts_container.grid_columnconfigure(0, weight=1, uniform="group1")
-            self.charts_container.grid_columnconfigure(1, weight=1, uniform="group1")
-        else:
-            self.charts_container.grid_columnconfigure(0, weight=1, uniform="")
-            self.charts_container.grid_columnconfigure(1, weight=0, uniform="")
-
-        for i, card in enumerate(chart_widgets):
-            if card:
-                r = i // cols
-                c = i % cols
-                card.grid(row=r, column=c, sticky="nsew", padx=5, pady=5)
-                
-        list_widgets = [
-            getattr(self, 'recent_list_card', None), 
-            getattr(self, 'severe_list_card', None)
-        ]
-        if cols == 2:
-            self.lists_container.grid_columnconfigure(0, weight=1, uniform="group1")
-            self.lists_container.grid_columnconfigure(1, weight=1, uniform="group1")
-        else:
-            self.lists_container.grid_columnconfigure(0, weight=1, uniform="")
-            self.lists_container.grid_columnconfigure(1, weight=0, uniform="")
-
-        for i, card in enumerate(list_widgets):
-            if card:
-                r = i // cols
-                c = i % cols
-                card.grid(row=r, column=c, sticky="nsew", padx=5, pady=5)
-
-    def setup_layout(self):
-        self.grid_rowconfigure(0, weight=1)
-        self.grid_columnconfigure(1, weight=1)
-
-        self.sidebar = tk.Frame(self, bg=self.c_bg_sidebar, width=220)
-        self.sidebar.grid(row=0, column=0, sticky="nsew")
-        self.sidebar.grid_propagate(False)
-
-        middle_wrapper = tk.Frame(self, bg=self.c_bg_base)
-        middle_wrapper.grid(row=0, column=1, sticky="nsew")
-        middle_wrapper.grid_rowconfigure(0, weight=1)
-        middle_wrapper.grid_columnconfigure(0, weight=1)
-        
-        self.main_canvas = tk.Canvas(middle_wrapper, bg=self.c_bg_base, highlightthickness=0)
-        self.main_scrollbar = tk.Scrollbar(middle_wrapper, orient="vertical", command=self.main_canvas.yview)
-        
-        self.main_area = tk.Frame(self.main_canvas, bg=self.c_bg_base, padx=20, pady=20)
-        self.main_area.bind("<Configure>", lambda e: self.main_canvas.configure(scrollregion=self.main_canvas.bbox("all")))
-        
-        canvas_window = self.main_canvas.create_window((0, 0), window=self.main_area, anchor="nw")
-        
-        def on_canvas_configure(event):
-            self.main_canvas.itemconfig(canvas_window, width=event.width)
-            
-        self.main_canvas.bind("<Configure>", on_canvas_configure)
-        self.main_canvas.configure(yscrollcommand=self.main_scrollbar.set)
-        
-        self.main_canvas.grid(row=0, column=0, sticky="nsew")
-        self.main_scrollbar.grid(row=0, column=1, sticky="ns")
-        
-        def _on_mousewheel(event):
-            if event.delta:
-                self.main_canvas.yview_scroll(int(-1*(event.delta/120)), "units")
-        self.main_canvas.bind_all("<MouseWheel>", _on_mousewheel)
-
-    def build_sidebar(self):
-        tk.Frame(self.sidebar, bg=self.c_bg_sidebar, height=20).pack()
-        self.sidebar_items = {}
-        
-        def switch_page(page_name):
-            if page_name == "settings":
-                try:
-                    if sys.platform != "win32":
-                        is_admin = os.getuid() == 0
-                    else:
-                        is_admin = ctypes.windll.shell32.IsUserAnAdmin() != 0
-                except Exception:
-                    is_admin = False
-                if not is_admin:
-                    import tkinter.messagebox as mb
-                    mb.showerror("Access Denied", "This feature can only be accessed with administrator access.")
-                    return
-            
-            for name, (item_frame, indicator, label) in self.sidebar_items.items():
-                if name == page_name:
-                    item_frame.config(bg=self.c_cyan_dark, highlightthickness=1)
-                    indicator.place(relheight=1.0, x=0, y=0)
-                    label.config(fg=self.c_cyan, bg=self.c_cyan_dark)
-                else:
-                    item_frame.config(bg=self.c_bg_sidebar, highlightthickness=0)
-                    indicator.place_forget()
-                    label.config(fg=self.c_gray, bg=self.c_bg_sidebar)
-            
-            if page_name == "dashboard":
-                self.page_info.pack_forget()
-                if hasattr(self, 'page_settings'):
-                    self.page_settings.pack_forget()
-                self.page_dashboard.pack(fill=tk.BOTH, expand=True)
-            elif page_name == "settings":
-                self.page_dashboard.pack_forget()
-                self.page_info.pack_forget()
-                if hasattr(self, 'page_settings'):
-                    self.page_settings.pack(fill=tk.BOTH, expand=True)
+            list_widgets = [
+                getattr(self, 'recent_list_card', None), 
+                getattr(self, 'severe_list_card', None)
+            ]
+            if cols == 2:
+                self.lists_container.grid_columnconfigure(0, weight=1, uniform="group1")
+                self.lists_container.grid_columnconfigure(1, weight=1, uniform="group1")
             else:
-                self.page_dashboard.pack_forget()
-                if hasattr(self, 'page_settings'):
-                    self.page_settings.pack_forget()
-                self.page_info.pack(fill=tk.BOTH, expand=True)
-                
-            self.main_canvas.yview_moveto(0)
-            self.update_idletasks()
-            self.main_canvas.configure(scrollregion=self.main_canvas.bbox("all"))
+                self.lists_container.grid_columnconfigure(0, weight=1, uniform="")
+                self.lists_container.grid_columnconfigure(1, weight=0, uniform="")
 
-        def create_menu_item(name, text, is_active=False):
-            bg_col = self.c_cyan_dark if is_active else self.c_bg_sidebar
-            fg_col = self.c_cyan if is_active else self.c_gray
-            hl = 1 if is_active else 0
-            
-            item = tk.Frame(self.sidebar, bg=bg_col, pady=12, padx=20, highlightbackground=self.c_cyan, highlightthickness=hl, cursor="hand2")
-            item.pack(fill=tk.X, pady=2)
-            
-            indicator = tk.Frame(item, bg=self.c_cyan, width=4)
-            if is_active:
-                indicator.place(relheight=1.0, x=0, y=0)
-                
-            label = tk.Label(item, text=text, fg=fg_col, bg=bg_col, font=self.f_menu, cursor="hand2")
-            label.pack(anchor="w", padx=(10, 0))
-            
-            item.bind("<Button-1>", lambda e: switch_page(name))
-            label.bind("<Button-1>", lambda e: switch_page(name))
-            
-            self.sidebar_items[name] = (item, indicator, label)
-            
-        create_menu_item("dashboard", "DASHBOARD", is_active=True)
-        create_menu_item("info", "DATA INFO", is_active=False)
-        create_menu_item("settings", "SETTINGS", is_active=False)
+            for i, card in enumerate(list_widgets):
+                if card:
+                    r = i // cols
+                    c = i % cols
+                    card.grid(row=r, column=c, sticky="nsew", padx=5, pady=5)
 
-    def build_main_area(self):
-        self.page_dashboard = tk.Frame(self.main_area, bg=self.c_bg_base)
-        self.page_info = tk.Frame(self.main_area, bg=self.c_bg_base)
-        self.page_dashboard.pack(fill=tk.BOTH, expand=True)
-        
-        self._build_dashboard_content(self.page_dashboard)
-        self._build_data_info_content(self.page_info)
-        
-        self.page_settings = tk.Frame(self.main_area, bg=self.c_bg_base)
-        self._build_settings_content(self.page_settings)
+        def setup_layout(self):
+            self.grid_rowconfigure(0, weight=1)
+            self.grid_columnconfigure(1, weight=1)
 
-    def _build_settings_content(self, parent_frame):
-        header = tk.Frame(parent_frame, bg=self.c_bg_base)
-        header.pack(fill=tk.X, pady=(0, 20))
-        tk.Label(header, text="SETTINGS", fg=self.c_white, bg=self.c_bg_base, font=("Arial", 18, "bold")).pack(side=tk.LEFT)
-        
-        desc = tk.Label(parent_frame, text="Configure agent system settings. Changes require administrator privileges.", fg=self.c_gray, bg=self.c_bg_base, font=self.f_normal, justify=tk.LEFT)
-        desc.pack(anchor="w", pady=(0, 20))
-        
-        container = tk.Frame(parent_frame, bg=self.c_bg_base)
-        container.pack(fill=tk.BOTH, expand=True)
-        
-        card = tk.Frame(container, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=15)
-        card.pack(fill=tk.X, pady=5)
-        
-        top = tk.Frame(card, bg=self.c_bg_card)
-        top.pack(fill=tk.X)
-        tk.Label(top, text="Inventory Scan", fg=self.c_cyan, bg=self.c_bg_card, font=self.f_normal_bold).pack(side=tk.LEFT)
-        
-        inventory_enabled = tk.BooleanVar()
-        inventory_enabled.set(is_inventory_scan_enabled())
-            
-        def toggle_inventory():
-            enabled = inventory_enabled.get()
-            set_inventory_scan_enabled(enabled)
-            if enabled:
-                show_windows_notification("Zerowatch", "Sentinel Agent running in Background")
-            else:
-                show_windows_notification("Zerowatch", "Sentinel Agent stopped scanning")
-                
-        chk = tk.Checkbutton(top, variable=inventory_enabled, bg=self.c_bg_card, activebackground=self.c_bg_card, command=toggle_inventory)
-        chk.pack(side=tk.RIGHT)
-        
-        tk.Label(card, text="Automatically scan and collect hardware and software inventory.", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small, justify=tk.LEFT).pack(anchor="w", pady=(10,0))
-        
-        card2 = tk.Frame(container, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=15)
-        card2.pack(fill=tk.X, pady=5)
-        
-        top2 = tk.Frame(card2, bg=self.c_bg_card)
-        top2.pack(fill=tk.X)
-        tk.Label(top2, text="Auto Start Agent", fg=self.c_cyan, bg=self.c_bg_card, font=self.f_normal_bold).pack(side=tk.LEFT)
-        
-        auto_start_enabled = tk.BooleanVar()
-        auto_start_enabled.set(is_auto_start_enabled())
-            
-        def toggle_auto_start():
-            enabled = auto_start_enabled.get()
-            set_auto_start_enabled(enabled)
-            if enabled:
-                show_windows_notification("Zerowatch", "Agent will now auto start on boot")
-            else:
-                show_windows_notification("Zerowatch", "Auto start on boot disabled")
-                
-        chk2 = tk.Checkbutton(top2, variable=auto_start_enabled, bg=self.c_bg_card, activebackground=self.c_bg_card, command=toggle_auto_start)
-        chk2.pack(side=tk.RIGHT)
-        
-        tk.Label(card2, text="Automatically start the agent when the computer boots.", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small, justify=tk.LEFT).pack(anchor="w", pady=(10,0))
+            self.sidebar = tk.Frame(self, bg=self.c_bg_sidebar, width=220)
+            self.sidebar.grid(row=0, column=0, sticky="nsew")
+            self.sidebar.grid_propagate(False)
 
-        card3 = tk.Frame(container, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=15)
-        card3.pack(fill=tk.X, pady=5)
-        
-        top3 = tk.Frame(card3, bg=self.c_bg_card)
-        top3.pack(fill=tk.X)
-        tk.Label(top3, text="Unlink Device", fg=self.c_red, bg=self.c_bg_card, font=self.f_normal_bold).pack(side=tk.LEFT)
-        
-        def on_unlink_click():
-            import tkinter.messagebox as messagebox
-            if messagebox.askyesno("Confirm Unlink", "Are you sure you want to unlink this device from the team? This action cannot be undone."):
-                res = self.zw_client.unlink_self()
-                # unlink_self returns a tuple (bool, str) usually or "unlinked"
-                success = False
-                msg = ""
-                if isinstance(res, tuple):
-                    success, msg = res
-                elif res == "unlinked":
-                    success = True
-                
-                if success:
-                    show_windows_notification("Zerowatch", "Device successfully unlinked.")
-                    if hasattr(self.winfo_toplevel(), 'show_enrollment'):
-                        self.winfo_toplevel().show_enrollment()
-                    else:
-                        sys.exit(0)
-                else:
-                    messagebox.showerror("Unlink Failed", f"Failed to unlink device: {msg}")
+            middle_wrapper = tk.Frame(self, bg=self.c_bg_base)
+            middle_wrapper.grid(row=0, column=1, sticky="nsew")
+            middle_wrapper.grid_rowconfigure(0, weight=1)
+            middle_wrapper.grid_columnconfigure(0, weight=1)
 
-        unlink_btn = tk.Button(top3, text="Unlink", bg=self.c_red, fg=self.c_white, font=self.f_normal_bold, bd=0, activebackground=self.c_bg_card, activeforeground=self.c_red, cursor="hand2", command=on_unlink_click)
-        unlink_btn.pack(side=tk.RIGHT)
-        
-        tk.Label(card3, text="Disconnect this device from the currently linked team.", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small, justify=tk.LEFT).pack(anchor="w", pady=(10,0))
+            self.main_canvas = tk.Canvas(middle_wrapper, bg=self.c_bg_base, highlightthickness=0)
+            self.main_scrollbar = tk.Scrollbar(middle_wrapper, orient="vertical", command=self.main_canvas.yview)
 
-        # --- Card 4: Deep Scan ---
-        card4 = tk.Frame(container, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=15)
-        card4.pack(fill=tk.X, pady=5)
+            self.main_area = tk.Frame(self.main_canvas, bg=self.c_bg_base, padx=20, pady=20)
+            self.main_area.bind("<Configure>", lambda e: self.main_canvas.configure(scrollregion=self.main_canvas.bbox("all")))
 
-        top4 = tk.Frame(card4, bg=self.c_bg_card)
-        top4.pack(fill=tk.X)
-        tk.Label(top4, text="Deep Scan (SBOM)", fg=self.c_cyan, bg=self.c_bg_card, font=self.f_normal_bold).pack(side=tk.LEFT)
+            canvas_window = self.main_canvas.create_window((0, 0), window=self.main_area, anchor="nw")
 
-        scan_controls = tk.Frame(top4, bg=self.c_bg_card)
-        scan_controls.pack(side=tk.RIGHT)
+            def on_canvas_configure(event):
+                self.main_canvas.itemconfig(canvas_window, width=event.width)
 
-        folder_var = tk.StringVar(value="C:\\")
+            self.main_canvas.bind("<Configure>", on_canvas_configure)
+            self.main_canvas.configure(yscrollcommand=self.main_scrollbar.set)
 
-        def browse_folder():
-            from tkinter import filedialog
-            folder = filedialog.askdirectory(title="Select Folder to Scan")
-            if folder:
-                folder_var.set(folder)
+            self.main_canvas.grid(row=0, column=0, sticky="nsew")
+            self.main_scrollbar.grid(row=0, column=1, sticky="ns")
 
-        tk.Button(scan_controls, text="Browse", bg=self.c_bg_sidebar, fg=self.c_white, font=self.f_small, bd=1, command=browse_folder).pack(side=tk.LEFT, padx=5)
-        tk.Entry(scan_controls, textvariable=folder_var, bg=self.c_bg_sidebar, fg=self.c_white, width=30).pack(side=tk.LEFT, padx=5)
+            def _on_mousewheel(event):
+                if event.delta:
+                    self.main_canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+            self.main_canvas.bind_all("<MouseWheel>", _on_mousewheel)
 
-        # Add a progress frame below the description
-        progress_frame = tk.Frame(card4, bg=self.c_bg_card)
-        # It will be packed later
+        def build_sidebar(self):
+            tk.Frame(self.sidebar, bg=self.c_bg_sidebar, height=20).pack()
+            self.sidebar_items = {}
 
-        from tkinter import ttk
-        style = ttk.Style()
-        style.theme_use('default')
-        style.configure("TProgressbar", thickness=10, background=self.c_cyan_dark)
-        
-        progress_bar = ttk.Progressbar(progress_frame, style="TProgressbar", mode='indeterminate')
-        status_label = tk.Label(progress_frame, text="", fg=self.c_cyan, bg=self.c_bg_card, font=self.f_small, justify=tk.LEFT)
-
-        def mock_progress_worker(target, scan_running):
-            import os, time
-            for root, dirs, files in os.walk(target):
-                if not scan_running[0]:
-                    break
-                # Skip excluded dirs for visual consistency
-                if "AppData" in root or "node_modules" in root or "Windows" in root:
-                    continue
-                for name in files:
-                    if not scan_running[0]:
-                        break
-                    path = os.path.join(root, name)
-                    # Safe UI update from thread
+            def switch_page(page_name):
+                if page_name == "settings":
                     try:
-                        trunc_path = path if len(path) < 70 else "..." + path[-67:]
-                        status_label.config(text=f"Scanning: {trunc_path}")
-                    except:
-                        pass
-                    time.sleep(0.005) # Small delay to not lock UI and match syft speed roughly
+                        if sys.platform != "win32":
+                            is_admin = os.getuid() == 0
+                        else:
+                            is_admin = ctypes.windll.shell32.IsUserAnAdmin() != 0
+                    except Exception:
+                        is_admin = False
+                    if not is_admin:
+                        import tkinter.messagebox as mb
+                        mb.showerror("Access Denied", "This feature can only be accessed with administrator access.")
+                        return
 
-        def run_scan_thread(target):
-            scan_running = [True]
-            progress_frame.pack(fill=tk.X, pady=(10,0))
-            progress_bar.pack(fill=tk.X, pady=5)
-            status_label.pack(anchor="w")
-            progress_bar.start(10)
-            
-            run_btn.config(state="disabled")
-            
-            import threading
-            prog_t = threading.Thread(target=mock_progress_worker, args=(target, scan_running), daemon=True)
-            prog_t.start()
-            
-            try:
-                # run_syft_deep_scan is a top-level function
-                sbom_data = run_syft_deep_scan(self.zw_client.base_dir, target)
-                if sbom_data:
-                    status_label.config(text="Uploading SBOM to dashboard...")
-                    self.zw_client.send_sbom(sbom_data)
-            except Exception as e:
-                import logging
-                logging.error(f"Manual scan error: {e}")
-            finally:
-                scan_running[0] = False
-                progress_bar.stop()
-                progress_bar.pack_forget()
-                status_label.config(text="Scan Complete!")
-                run_btn.config(state="normal")
-                show_windows_notification("Zerowatch", f"Deep scan on {target} finished.")
+                for name, (item_frame, indicator, label) in self.sidebar_items.items():
+                    if name == page_name:
+                        item_frame.config(bg=self.c_cyan_dark, highlightthickness=1)
+                        indicator.place(relheight=1.0, x=0, y=0)
+                        label.config(fg=self.c_cyan, bg=self.c_cyan_dark)
+                    else:
+                        item_frame.config(bg=self.c_bg_sidebar, highlightthickness=0)
+                        indicator.place_forget()
+                        label.config(fg=self.c_gray, bg=self.c_bg_sidebar)
 
-        def on_run_scan():
-            import threading
-            target = folder_var.get()
-            if not target: return
-            show_windows_notification("Zerowatch", f"Starting deep scan on {target}...")
-            threading.Thread(target=run_scan_thread, args=(target,), daemon=True).start()
+                if page_name == "dashboard":
+                    self.page_info.pack_forget()
+                    if hasattr(self, 'page_settings'):
+                        self.page_settings.pack_forget()
+                    self.page_dashboard.pack(fill=tk.BOTH, expand=True)
+                elif page_name == "settings":
+                    self.page_dashboard.pack_forget()
+                    self.page_info.pack_forget()
+                    if hasattr(self, 'page_settings'):
+                        self.page_settings.pack(fill=tk.BOTH, expand=True)
+                else:
+                    self.page_dashboard.pack_forget()
+                    if hasattr(self, 'page_settings'):
+                        self.page_settings.pack_forget()
+                    self.page_info.pack(fill=tk.BOTH, expand=True)
 
-        run_btn = tk.Button(scan_controls, text="Run Scan", bg=self.c_cyan_dark, fg=self.c_cyan, font=self.f_normal_bold, bd=0, cursor="hand2", command=on_run_scan)
-        run_btn.pack(side=tk.LEFT, padx=5)
+                self.main_canvas.yview_moveto(0)
+                self.update_idletasks()
+                self.main_canvas.configure(scrollregion=self.main_canvas.bbox("all"))
 
-        tk.Label(card4, text="Manually trigger a Syft scan on a selected folder. This will generate an SBOM and upload it to the dashboard.", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small, justify=tk.LEFT).pack(anchor="w", pady=(10,0))
+            def create_menu_item(name, text, is_active=False):
+                bg_col = self.c_cyan_dark if is_active else self.c_bg_sidebar
+                fg_col = self.c_cyan if is_active else self.c_gray
+                hl = 1 if is_active else 0
 
+                item = tk.Frame(self.sidebar, bg=bg_col, pady=12, padx=20, highlightbackground=self.c_cyan, highlightthickness=hl, cursor="hand2")
+                item.pack(fill=tk.X, pady=2)
 
-    def _build_data_info_content(self, 
-    
-    parent_frame):
-        header = tk.Frame(parent_frame, bg=self.c_bg_base)
-        header.pack(fill=tk.X, pady=(0, 20))
-        tk.Label(header, text="COLLECTED DATA", fg=self.c_white, bg=self.c_bg_base, font=("Arial", 18, "bold")).pack(side=tk.LEFT)
-        
-        desc = tk.Label(parent_frame, text="The following are collected from your device to provide security analytics and vulnerability matching.", fg=self.c_gray, bg=self.c_bg_base, font=self.f_normal, justify=tk.LEFT)
-        desc.pack(anchor="w", pady=(0, 20))
-        
-        container = tk.Frame(parent_frame, bg=self.c_bg_base)
-        container.pack(fill=tk.BOTH, expand=True)
-        
-        fp = getattr(self.zw_client, "fingerprint_data", {}) or {}
-        
-        fields = [
-            ("MAC Address", fp.get("mac_address", "Unknown"), "Network interface unique hardware address used for device fingerprinting."),
-            ("BIOS UUID", fp.get("bios_uuid", "Unknown"), "Motherboard firmware unique identifier."),
-            ("Motherboard Serial", fp.get("motherboard_serial", "Unknown"), "Factory serial number of the motherboard."),
-            ("Machine GUID", fp.get("machine_guid", "Unknown"), "Windows OS unique identifier generated during installation."),
-            ("CPU ID", fp.get("cpu_id", "Unknown"), "Processor unique hardware identifier."),
-            ("Disk Serial", fp.get("disk_serial", "Unknown"), "Primary storage drive serial number.")
-        ]
-        
-        for i, (title, val, explanation) in enumerate(fields):
+                indicator = tk.Frame(item, bg=self.c_cyan, width=4)
+                if is_active:
+                    indicator.place(relheight=1.0, x=0, y=0)
+
+                label = tk.Label(item, text=text, fg=fg_col, bg=bg_col, font=self.f_menu, cursor="hand2")
+                label.pack(anchor="w", padx=(10, 0))
+
+                item.bind("<Button-1>", lambda e: switch_page(name))
+                label.bind("<Button-1>", lambda e: switch_page(name))
+
+                self.sidebar_items[name] = (item, indicator, label)
+
+            create_menu_item("dashboard", "DASHBOARD", is_active=True)
+            create_menu_item("info", "DATA INFO", is_active=False)
+            create_menu_item("settings", "SETTINGS", is_active=False)
+
+        def build_main_area(self):
+            self.page_dashboard = tk.Frame(self.main_area, bg=self.c_bg_base)
+            self.page_info = tk.Frame(self.main_area, bg=self.c_bg_base)
+            self.page_dashboard.pack(fill=tk.BOTH, expand=True)
+
+            self._build_dashboard_content(self.page_dashboard)
+            self._build_data_info_content(self.page_info)
+
+            self.page_settings = tk.Frame(self.main_area, bg=self.c_bg_base)
+            self._build_settings_content(self.page_settings)
+
+        def _build_settings_content(self, parent_frame):
+            header = tk.Frame(parent_frame, bg=self.c_bg_base)
+            header.pack(fill=tk.X, pady=(0, 20))
+            tk.Label(header, text="SETTINGS", fg=self.c_white, bg=self.c_bg_base, font=("Arial", 18, "bold")).pack(side=tk.LEFT)
+
+            desc = tk.Label(parent_frame, text="Configure agent system settings. Changes require administrator privileges.", fg=self.c_gray, bg=self.c_bg_base, font=self.f_normal, justify=tk.LEFT)
+            desc.pack(anchor="w", pady=(0, 20))
+
+            container = tk.Frame(parent_frame, bg=self.c_bg_base)
+            container.pack(fill=tk.BOTH, expand=True)
+
             card = tk.Frame(container, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=15)
             card.pack(fill=tk.X, pady=5)
-            
+
             top = tk.Frame(card, bg=self.c_bg_card)
             top.pack(fill=tk.X)
-            tk.Label(top, text=title, fg=self.c_cyan, bg=self.c_bg_card, font=self.f_normal_bold).pack(side=tk.LEFT)
-            tk.Label(top, text=str(val), fg=self.c_white, bg=self.c_bg_card, font=self.f_normal_bold).pack(side=tk.RIGHT)
-            
-            tk.Label(card, text=explanation, fg=self.c_gray, bg=self.c_bg_card, font=self.f_small, justify=tk.LEFT).pack(anchor="w", pady=(10,0))
+            tk.Label(top, text="Inventory Scan", fg=self.c_cyan, bg=self.c_bg_card, font=self.f_normal_bold).pack(side=tk.LEFT)
 
-    def _build_dashboard_content(self, parent_frame):
-        header_frame = tk.Frame(parent_frame, bg=self.c_bg_base)
-        header_frame.pack(fill=tk.X, pady=(0, 10))
-        
-        tk.Label(header_frame, text="ENDPOINT SECURITY MONITOR", fg=self.c_white, bg=self.c_bg_base, font=("Arial", 18, "bold")).pack(side=tk.LEFT)
-        
-        self.data_status_label = tk.Label(header_frame, text="Loading...", fg=self.c_gray, bg=self.c_bg_base, font=self.f_normal_bold)
-        self.data_status_label.pack(side=tk.RIGHT)
+            inventory_enabled = tk.BooleanVar()
+            inventory_enabled.set(is_inventory_scan_enabled())
 
-        # Row 1: Top Metrics (6 cards)
-        self.metrics_frame = tk.Frame(parent_frame, bg=self.c_bg_base)
-        self.metrics_frame.pack(fill=tk.X, pady=(0, 20))
-        self.metric_cards = {}
+            def toggle_inventory():
+                enabled = inventory_enabled.get()
+                set_inventory_scan_enabled(enabled)
+                if enabled:
+                    show_windows_notification("Zerowatch", "Sentinel Agent running in Background")
+                else:
+                    show_windows_notification("Zerowatch", "Sentinel Agent stopped scanning")
 
-        self.create_mini_metric(self.metrics_frame, 0, "PRODUCTS", "0", self.c_cyan, key="products")
-        self.create_mini_metric(self.metrics_frame, 1, "OPEN CVES", "0", self.c_red, key="open")
-        self.create_mini_metric(self.metrics_frame, 2, "IGNORED CVES", "0", self.c_gray, key="ignored")
-        self.create_mini_metric(self.metrics_frame, 3, "RESOLVED CVES", "0", self.c_green, key="resolved")
-        self.create_mini_metric(self.metrics_frame, 4, "RESOLUTION SPD", "N/A", self.c_cyan, key="resolution_spd")
-        self.create_mini_metric(self.metrics_frame, 5, "AVG CVSS SCORE", "N/A", self.c_orange, key="avg_cvss")
+            chk = tk.Checkbutton(top, variable=inventory_enabled, bg=self.c_bg_card, activebackground=self.c_bg_card, command=toggle_inventory)
+            chk.pack(side=tk.RIGHT)
 
-        # Container for Charts
-        self.charts_container = tk.Frame(parent_frame, bg=self.c_bg_base)
-        self.charts_container.pack(fill=tk.X, expand=True, pady=(0, 20))
-        self.charts_container.grid_columnconfigure(0, weight=1)
-        self.charts_container.grid_columnconfigure(1, weight=1)
+            tk.Label(card, text="Automatically scan and collect hardware and software inventory.", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small, justify=tk.LEFT).pack(anchor="w", pady=(10,0))
 
-        self.bar_chart_card = self.build_bar_chart(self.charts_container, 0, 0)
-        self.pie_chart_card = self.build_pie_chart(self.charts_container, 0, 1)
-        self.dist_chart_card = self.build_distribution_chart(self.charts_container, 1, 0)
-        self.line_chart_card = self.build_line_chart(self.charts_container, 1, 1)
+            card2 = tk.Frame(container, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=15)
+            card2.pack(fill=tk.X, pady=5)
 
-        # Container for Lists
-        self.lists_container = tk.Frame(parent_frame, bg=self.c_bg_base)
-        self.lists_container.pack(fill=tk.X, expand=True)
-        self.lists_container.grid_columnconfigure(0, weight=1)
-        self.lists_container.grid_columnconfigure(1, weight=1)
+            top2 = tk.Frame(card2, bg=self.c_bg_card)
+            top2.pack(fill=tk.X)
+            tk.Label(top2, text="Auto Start Agent", fg=self.c_cyan, bg=self.c_bg_card, font=self.f_normal_bold).pack(side=tk.LEFT)
 
-        self.recent_list_card = self.build_cve_list(self.lists_container, 0, 0, "Top 5 Recent CVEs", key="recent")
-        self.severe_list_card = self.build_cve_list(self.lists_container, 0, 1, "Most Affected CVEs", key="severe")
+            auto_start_enabled = tk.BooleanVar()
+            auto_start_enabled.set(is_auto_start_enabled())
 
-    def create_mini_metric(self, parent, col, title, val, color, key=None):
-        card = tk.Frame(parent, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=15, pady=15)
-        card.grid(row=0, column=col, sticky="nsew", padx=5, pady=5)
-        
-        tk.Label(card, text=title, fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w")
-        value_label = tk.Label(card, text=val, fg=color, bg=self.c_bg_card, font=self.f_metric_val)
-        value_label.pack(anchor="w", pady=(5,0))
-        if key:
-            self.metric_labels[key] = value_label
-            self.metric_cards[key] = card
+            def toggle_auto_start():
+                enabled = auto_start_enabled.get()
+                set_auto_start_enabled(enabled)
+                if enabled:
+                    show_windows_notification("Zerowatch", "Agent will now auto start on boot")
+                else:
+                    show_windows_notification("Zerowatch", "Auto start on boot disabled")
 
-    def refresh_data(self):
-        """Manual trigger to refresh data immediately."""
-        self._fetch_worker()
+            chk2 = tk.Checkbutton(top2, variable=auto_start_enabled, bg=self.c_bg_card, activebackground=self.c_bg_card, command=toggle_auto_start)
+            chk2.pack(side=tk.RIGHT)
 
-    def fetch_dashboard_data(self):
-        """Background poll loop."""
-        self._fetch_worker()
-        # Reschedule next poll
-        self.after(30000, self.fetch_dashboard_data)
+            tk.Label(card2, text="Automatically start the agent when the computer boots.", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small, justify=tk.LEFT).pack(anchor="w", pady=(10,0))
 
-    def _fetch_worker(self):
-        """Internal threaded data fetch."""
-        def _worker():
-            try:
-                info = self.zw_client.get_asset_info()
-                if info == "unlinked":
-                    logging.warning("Device unlinked by admin. Redirecting to enrollment.")
-                    self.zw_client.clear_local_state()
-                    self.after(0, self.master.show_enrollment)
+            card3 = tk.Frame(container, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=15)
+            card3.pack(fill=tk.X, pady=5)
+
+            top3 = tk.Frame(card3, bg=self.c_bg_card)
+            top3.pack(fill=tk.X)
+            tk.Label(top3, text="Unlink Device", fg=self.c_red, bg=self.c_bg_card, font=self.f_normal_bold).pack(side=tk.LEFT)
+
+            def on_unlink_click():
+                import tkinter.messagebox as messagebox
+                if messagebox.askyesno("Confirm Unlink", "Are you sure you want to unlink this device from the team? This action cannot be undone."):
+                    res = self.zw_client.unlink_self()
+                    # unlink_self returns a tuple (bool, str) usually or "unlinked"
+                    success = False
+                    msg = ""
+                    if isinstance(res, tuple):
+                        success, msg = res
+                    elif res == "unlinked":
+                        success = True
+
+                    if success:
+                        show_windows_notification("Zerowatch", "Device successfully unlinked.")
+                        if hasattr(self.winfo_toplevel(), 'show_enrollment'):
+                            self.winfo_toplevel().show_enrollment()
+                        else:
+                            sys.exit(0)
+                    else:
+                        messagebox.showerror("Unlink Failed", f"Failed to unlink device: {msg}")
+
+            unlink_btn = tk.Button(top3, text="Unlink", bg=self.c_red, fg=self.c_white, font=self.f_normal_bold, bd=0, activebackground=self.c_bg_card, activeforeground=self.c_red, cursor="hand2", command=on_unlink_click)
+            unlink_btn.pack(side=tk.RIGHT)
+
+            tk.Label(card3, text="Disconnect this device from the currently linked team.", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small, justify=tk.LEFT).pack(anchor="w", pady=(10,0))
+
+            # --- Card 4: Deep Scan ---
+            card4 = tk.Frame(container, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=15)
+            card4.pack(fill=tk.X, pady=5)
+
+            top4 = tk.Frame(card4, bg=self.c_bg_card)
+            top4.pack(fill=tk.X)
+            tk.Label(top4, text="Deep Scan (SBOM)", fg=self.c_cyan, bg=self.c_bg_card, font=self.f_normal_bold).pack(side=tk.LEFT)
+
+            scan_controls = tk.Frame(top4, bg=self.c_bg_card)
+            scan_controls.pack(side=tk.RIGHT)
+
+            folder_var = tk.StringVar(value="C:\\")
+
+            def browse_folder():
+                from tkinter import filedialog
+                folder = filedialog.askdirectory(title="Select Folder to Scan")
+                if folder:
+                    folder_var.set(folder)
+
+            tk.Button(scan_controls, text="Browse", bg=self.c_bg_sidebar, fg=self.c_white, font=self.f_small, bd=1, command=browse_folder).pack(side=tk.LEFT, padx=5)
+            tk.Entry(scan_controls, textvariable=folder_var, bg=self.c_bg_sidebar, fg=self.c_white, width=30).pack(side=tk.LEFT, padx=5)
+
+            # Add a progress frame below the description
+            progress_frame = tk.Frame(card4, bg=self.c_bg_card)
+            # It will be packed later
+
+            from tkinter import ttk
+            style = ttk.Style()
+            style.theme_use('default')
+            style.configure("TProgressbar", thickness=10, background=self.c_cyan_dark)
+
+            progress_bar = ttk.Progressbar(progress_frame, style="TProgressbar", mode='indeterminate')
+            status_label = tk.Label(progress_frame, text="", fg=self.c_cyan, bg=self.c_bg_card, font=self.f_small, justify=tk.LEFT)
+
+            def mock_progress_worker(target, scan_running):
+                import os, time
+                for root, dirs, files in os.walk(target):
+                    if not scan_running[0]:
+                        break
+                    # Skip excluded dirs for visual consistency
+                    if "AppData" in root or "node_modules" in root or "Windows" in root:
+                        continue
+                    for name in files:
+                        if not scan_running[0]:
+                            break
+                        path = os.path.join(root, name)
+                        # Safe UI update from thread
+                        try:
+                            trunc_path = path if len(path) < 70 else "..." + path[-67:]
+                            status_label.config(text=f"Scanning: {trunc_path}")
+                        except:
+                            pass
+                        time.sleep(0.005) # Small delay to not lock UI and match syft speed roughly
+
+            def run_scan_thread(target):
+                scan_running = [True]
+                progress_frame.pack(fill=tk.X, pady=(10,0))
+                progress_bar.pack(fill=tk.X, pady=5)
+                status_label.pack(anchor="w")
+                progress_bar.start(10)
+
+                run_btn.config(state="disabled")
+
+                import threading
+                prog_t = threading.Thread(target=mock_progress_worker, args=(target, scan_running), daemon=True)
+                prog_t.start()
+
+                try:
+                    # run_syft_deep_scan is a top-level function
+                    sbom_data = run_syft_deep_scan(self.zw_client.base_dir, target)
+                    if sbom_data:
+                        status_label.config(text="Uploading SBOM to dashboard...")
+                        self.zw_client.send_sbom(sbom_data)
+                except Exception as e:
+                    import logging
+                    logging.error(f"Manual scan error: {e}")
+                finally:
+                    scan_running[0] = False
+                    progress_bar.stop()
+                    progress_bar.pack_forget()
+                    status_label.config(text="Scan Complete!")
+                    run_btn.config(state="normal")
+                    show_windows_notification("Zerowatch", f"Deep scan on {target} finished.")
+
+            def on_run_scan():
+                import threading
+                target = folder_var.get()
+                if not target: return
+                show_windows_notification("Zerowatch", f"Starting deep scan on {target}...")
+                threading.Thread(target=run_scan_thread, args=(target,), daemon=True).start()
+
+            run_btn = tk.Button(scan_controls, text="Run Scan", bg=self.c_cyan_dark, fg=self.c_cyan, font=self.f_normal_bold, bd=0, cursor="hand2", command=on_run_scan)
+            run_btn.pack(side=tk.LEFT, padx=5)
+
+            tk.Label(card4, text="Manually trigger a Syft scan on a selected folder. This will generate an SBOM and upload it to the dashboard.", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small, justify=tk.LEFT).pack(anchor="w", pady=(10,0))
+
+
+        def _build_data_info_content(self, 
+
+        parent_frame):
+            header = tk.Frame(parent_frame, bg=self.c_bg_base)
+            header.pack(fill=tk.X, pady=(0, 20))
+            tk.Label(header, text="COLLECTED DATA", fg=self.c_white, bg=self.c_bg_base, font=("Arial", 18, "bold")).pack(side=tk.LEFT)
+
+            desc = tk.Label(parent_frame, text="The following are collected from your device to provide security analytics and vulnerability matching.", fg=self.c_gray, bg=self.c_bg_base, font=self.f_normal, justify=tk.LEFT)
+            desc.pack(anchor="w", pady=(0, 20))
+
+            container = tk.Frame(parent_frame, bg=self.c_bg_base)
+            container.pack(fill=tk.BOTH, expand=True)
+
+            fp = getattr(self.zw_client, "fingerprint_data", {}) or {}
+
+            fields = [
+                ("MAC Address", fp.get("mac_address", "Unknown"), "Network interface unique hardware address used for device fingerprinting."),
+                ("BIOS UUID", fp.get("bios_uuid", "Unknown"), "Motherboard firmware unique identifier."),
+                ("Motherboard Serial", fp.get("motherboard_serial", "Unknown"), "Factory serial number of the motherboard."),
+                ("Machine GUID", fp.get("machine_guid", "Unknown"), "Windows OS unique identifier generated during installation."),
+                ("CPU ID", fp.get("cpu_id", "Unknown"), "Processor unique hardware identifier."),
+                ("Disk Serial", fp.get("disk_serial", "Unknown"), "Primary storage drive serial number.")
+            ]
+
+            for i, (title, val, explanation) in enumerate(fields):
+                card = tk.Frame(container, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=15)
+                card.pack(fill=tk.X, pady=5)
+
+                top = tk.Frame(card, bg=self.c_bg_card)
+                top.pack(fill=tk.X)
+                tk.Label(top, text=title, fg=self.c_cyan, bg=self.c_bg_card, font=self.f_normal_bold).pack(side=tk.LEFT)
+                tk.Label(top, text=str(val), fg=self.c_white, bg=self.c_bg_card, font=self.f_normal_bold).pack(side=tk.RIGHT)
+
+                tk.Label(card, text=explanation, fg=self.c_gray, bg=self.c_bg_card, font=self.f_small, justify=tk.LEFT).pack(anchor="w", pady=(10,0))
+
+        def _build_dashboard_content(self, parent_frame):
+            header_frame = tk.Frame(parent_frame, bg=self.c_bg_base)
+            header_frame.pack(fill=tk.X, pady=(0, 10))
+
+            tk.Label(header_frame, text="ENDPOINT SECURITY MONITOR", fg=self.c_white, bg=self.c_bg_base, font=("Arial", 18, "bold")).pack(side=tk.LEFT)
+
+            self.data_status_label = tk.Label(header_frame, text="Loading...", fg=self.c_gray, bg=self.c_bg_base, font=self.f_normal_bold)
+            self.data_status_label.pack(side=tk.RIGHT)
+
+            # Row 1: Top Metrics (6 cards)
+            self.metrics_frame = tk.Frame(parent_frame, bg=self.c_bg_base)
+            self.metrics_frame.pack(fill=tk.X, pady=(0, 20))
+            self.metric_cards = {}
+
+            self.create_mini_metric(self.metrics_frame, 0, "PRODUCTS", "0", self.c_cyan, key="products")
+            self.create_mini_metric(self.metrics_frame, 1, "OPEN CVES", "0", self.c_red, key="open")
+            self.create_mini_metric(self.metrics_frame, 2, "IGNORED CVES", "0", self.c_gray, key="ignored")
+            self.create_mini_metric(self.metrics_frame, 3, "RESOLVED CVES", "0", self.c_green, key="resolved")
+            self.create_mini_metric(self.metrics_frame, 4, "RESOLUTION SPD", "N/A", self.c_cyan, key="resolution_spd")
+            self.create_mini_metric(self.metrics_frame, 5, "AVG CVSS SCORE", "N/A", self.c_orange, key="avg_cvss")
+
+            # Container for Charts
+            self.charts_container = tk.Frame(parent_frame, bg=self.c_bg_base)
+            self.charts_container.pack(fill=tk.X, expand=True, pady=(0, 20))
+            self.charts_container.grid_columnconfigure(0, weight=1)
+            self.charts_container.grid_columnconfigure(1, weight=1)
+
+            self.bar_chart_card = self.build_bar_chart(self.charts_container, 0, 0)
+            self.pie_chart_card = self.build_pie_chart(self.charts_container, 0, 1)
+            self.dist_chart_card = self.build_distribution_chart(self.charts_container, 1, 0)
+            self.line_chart_card = self.build_line_chart(self.charts_container, 1, 1)
+
+            # Container for Lists
+            self.lists_container = tk.Frame(parent_frame, bg=self.c_bg_base)
+            self.lists_container.pack(fill=tk.X, expand=True)
+            self.lists_container.grid_columnconfigure(0, weight=1)
+            self.lists_container.grid_columnconfigure(1, weight=1)
+
+            self.recent_list_card = self.build_cve_list(self.lists_container, 0, 0, "Top 5 Recent CVEs", key="recent")
+            self.severe_list_card = self.build_cve_list(self.lists_container, 0, 1, "Most Affected CVEs", key="severe")
+
+        def create_mini_metric(self, parent, col, title, val, color, key=None):
+            card = tk.Frame(parent, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=15, pady=15)
+            card.grid(row=0, column=col, sticky="nsew", padx=5, pady=5)
+
+            tk.Label(card, text=title, fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w")
+            value_label = tk.Label(card, text=val, fg=color, bg=self.c_bg_card, font=self.f_metric_val)
+            value_label.pack(anchor="w", pady=(5,0))
+            if key:
+                self.metric_labels[key] = value_label
+                self.metric_cards[key] = card
+
+        def refresh_data(self):
+            """Manual trigger to refresh data immediately."""
+            self._fetch_worker()
+
+        def fetch_dashboard_data(self):
+            """Background poll loop."""
+            self._fetch_worker()
+            # Reschedule next poll
+            self.after(30000, self.fetch_dashboard_data)
+
+        def _fetch_worker(self):
+            """Internal threaded data fetch."""
+            def _worker():
+                try:
+                    info = self.zw_client.get_asset_info()
+                    if info == "unlinked":
+                        logging.warning("Device unlinked by admin. Redirecting to enrollment.")
+                        self.zw_client.clear_local_state()
+                        self.after(0, self.master.show_enrollment)
+                        return
+
+                    # Fallback sync if daemon is not running
+                    if not getattr(self, "inventory_synced", False):
+                        if not _is_daemon_running():
+                            logging.info("GUI: Daemon not running. Triggering fallback full sync...")
+                            software = get_installed_software_registry()
+                            hardware_data = get_detailed_hardware_profile()
+                            self.zw_client.sync_full(software, hardware_data)
+                            self.inventory_synced = True
+                        else:
+                            logging.info("GUI: Daemon is running. Skipping fallback sync.")
+                            self.inventory_synced = True
+
+                    if info:
+                        stats = info.get("stats", {}) or {}
+                        status = "Offline (Cached)" if info.get("from_cache") else "Live"
+                        self.after(0, lambda: self._update_ui(info, stats, status=status))
+                    else:
+                        self.after(0, lambda: self.data_status_label.config(text="Loading...", fg=self.c_gray))
+                except Exception as e:
+                    logging.error(f"Dashboard fetch error: {e}")
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        def _update_ui(self, info, stats, status="Live"):
+            fg = self.c_green if status == "Live" else self.c_gray
+            self.data_status_label.config(text=status, fg=fg)
+
+            product_count = stats.get("productCount")
+            if product_count is None:
+                product_count = info.get("softwareCount", 0)
+
+            self._update_metric("products", product_count)
+            self._update_metric("open", stats.get("open", 0))
+            self._update_metric("ignored", stats.get("ignored", 0))
+            self._update_metric("resolved", stats.get("resolved", 0))
+
+            avg_cvss = stats.get("avgCvssOpen", 0)
+            resolution_spd = stats.get("resolutionSpeedHours", 0)
+            self._update_metric("avg_cvss", f"{float(avg_cvss):.2f}")
+            self._update_metric("resolution_spd", f"{float(resolution_spd):.1f} hrs")
+
+            self._update_bar_chart(stats)
+            self._update_distribution_chart(stats)
+            self._update_line_chart(stats)
+            self._update_pie_chart(stats)
+            self._update_cve_list("recent", stats.get("topRecent", []))
+            self._update_cve_list("severe", stats.get("topSevere", []))
+
+        def _update_metric(self, key, value):
+            label = self.metric_labels.get(key)
+            if label:
+                label.config(text=str(value))
+
+        def _update_bar_chart(self, stats):
+            widgets = self.bar_chart_widgets
+            if not widgets: return
+
+            product = stats.get("mostAffectedProduct") or "--"
+            count = stats.get("mostAffectedCount") or 0
+            top_cve = "--"
+            top_score = "0.0"
+            top_severe = stats.get("topSevere") or []
+            if top_severe:
+                top = top_severe[0]
+                top_cve = top.get("cveId") or "--"
+                score = top.get("score")
+                if score is not None:
+                    top_score = f"{float(score):.1f}"
+
+            widgets["vendor_label"].config(text=product)
+            widgets["product_label"].config(text=product)
+            widgets["total_label"].config(text=str(count))
+            widgets["total_sub_label"].config(text=f"{count} total")
+            widgets["top_cve_label"].config(text=top_cve)
+            widgets["cvss_label"].config(text=f"CVSS {top_score}")
+
+            bg_width = widgets["bar_bg"].winfo_width() or 1
+            bar_width = min(bg_width, max(0, int(bg_width * min(count / 10, 1))))
+            widgets["bar_fg"].config(width=bar_width)
+
+        def _update_distribution_chart(self, stats):
+            top_products = stats.get("topProducts") or []
+            data = []
+            for entry in top_products[:5]:
+                name = entry.get("name") or "Unknown"
+                count = entry.get("count") or 0
+                data.append((name, count, "")) 
+
+            self.distribution_chart["data"] = data
+            draw = self.distribution_chart.get("draw")
+            if draw: draw()
+
+        def _update_pie_chart(self, stats):
+            widgets = self.pie_chart_widgets
+            if not widgets: return
+
+            counts = stats.get("attackVectorCounts") or {}
+            total = sum(counts.values()) or 0
+            primary_key = max(counts.keys(), key=lambda k: counts.get(k, 0)) if total else "AV:N"
+            primary_count = counts.get(primary_key, 0)
+            percent = int((primary_count / total) * 100) if total else 0
+
+            canvas = widgets["canvas"]
+            canvas.delete("slices")
+            canvas.create_oval(10, 10, 150, 150, outline=self.c_border, width=12, tags="slices")
+
+            start_angle = 90
+            for key, color in [("AV:R", "#3b82f6"), ("AV:N", "#a855f7"), ("AV:AN", "#10b981"), ("AV:L", "#64748b")]:
+                value = counts.get(key, 0)
+                extent = int((value / total) * 360) if total else 0
+                if extent > 0:
+                    canvas.create_arc(10, 10, 150, 150, start=start_angle, extent=-extent, style=tk.ARC, outline=color, width=12, tags="slices")
+                    start_angle -= extent
+
+            canvas.itemconfig(widgets["percent_label"], text=f"{percent}%")
+            canvas.itemconfig(widgets["vector_label"], text=primary_key)
+            widgets["total_label"].config(text=str(total))
+
+            for key, row in widgets["rows"].items():
+                value = counts.get(key, 0)
+                row["count_label"].config(text=str(value))
+                relwidth = value / total if total else 0
+                row["bar_fg"].place(relx=0, rely=0, relwidth=relwidth, relheight=1)
+
+        def _update_cve_list(self, key, items):
+            rows = self.cve_tables.get(key) or []
+            severity_colors = {"CRITICAL": self.c_red, "HIGH": self.c_orange, "MEDIUM": self.c_yellow, "LOW": self.c_green}
+
+            for idx, row in enumerate(rows):
+                entry = items[idx] if idx < len(items) else {}
+                cve_id = entry.get("cveId") or "--"
+                severity = (entry.get("severity") or "--").upper()
+                score = entry.get("score")
+                score_text = f"{float(score):.1f}" if score is not None else "--"
+                affected = entry.get("affectedProduct") or "--"
+                color = severity_colors.get(severity, self.c_gray)
+
+                row["cve_label"].config(text=cve_id)
+                row["sev_label"].config(text=score_text, fg=color)
+                row["aff_label"].config(text=affected)
+
+        def build_line_chart(self, parent, row, col):
+            card = tk.Frame(parent, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=20)
+            card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
+            tk.Label(card, text="CVE Discovery vs Resolution", fg=self.c_white, bg=self.c_bg_card, font=("Arial", 14, "bold")).pack(anchor="w")
+            tk.Label(card, text="Open vs Resolved", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w", pady=(0, 20))
+
+            canvas = tk.Canvas(card, bg=self.c_bg_card, highlightthickness=0, height=200)
+            canvas.pack(fill=tk.BOTH, expand=True)
+
+            status_label = tk.Label(card, text="Waiting for data...", fg=self.c_white, bg=self.c_bg_card, font=self.f_normal_bold, justify=tk.LEFT)
+            status_label.pack(anchor="w", pady=(10, 0))
+
+            self.line_chart_widgets["status_label"] = status_label
+
+            def draw():
+                w, h = canvas.winfo_width(), canvas.winfo_height()
+                if h < 50:
+                    self.after(200, draw)
+                    return
+                canvas.delete("all")
+
+                pad_left, pad_right, pad_top, pad_bottom = 20, 20, 10, 30
+                chart_w, chart_h = w - pad_left - pad_right, h - pad_top - pad_bottom
+
+                labels = ["Dec", "Jan", "Feb", "Mar", "Apr", "May"]
+                dx = chart_w / (len(labels) - 1)
+                for i, lbl in enumerate(labels):
+                    x = pad_left + i * dx
+                    canvas.create_text(x, h - pad_bottom + 15, text=lbl, fill=self.c_gray, font=self.f_small)
+
+                discovery_timeline = self.line_chart_widgets.get("discovery_timeline") or [0, 0, 0, 0, 0, 0]
+                resolution_timeline = self.line_chart_widgets.get("resolution_timeline") or [0, 0, 0, 0, 0, 0]
+                max_val = max(max(discovery_timeline, default=0), max(resolution_timeline, default=0), 1)
+
+                def get_y(val): return h - pad_bottom - (val / max_val) * chart_h
+
+                disc_coords, res_coords = [], []
+                for i in range(len(discovery_timeline)):
+                    x = pad_left + (i / (len(discovery_timeline) - 1)) * chart_w if len(discovery_timeline) > 1 else pad_left
+                    disc_coords.extend([x, get_y(discovery_timeline[i])])
+                for i in range(len(resolution_timeline)):
+                    x = pad_left + (i / (len(resolution_timeline) - 1)) * chart_w if len(resolution_timeline) > 1 else pad_left
+                    res_coords.extend([x, get_y(resolution_timeline[i])])
+
+                for coords, color, fill_color, is_filled in [(disc_coords, self.c_red, "#300a0a", True), (res_coords, self.c_green, "#0a2010", False)]:
+                    if is_filled and len(coords) >= 4:
+                        poly_coords = [pad_left, h-pad_bottom] + coords + [w-pad_right, h-pad_bottom]
+                        canvas.create_polygon(poly_coords, fill=fill_color, outline="")
+                    if len(coords) >= 4:
+                        canvas.create_line(coords, fill=color, width=2)
+
+                discovered, resolved = self.line_chart_widgets.get("discovered", 0), self.line_chart_widgets.get("resolved", 0)
+                status_label.config(text=f"May: {discovered} discovered, {resolved} resolved in managed scope.")
+
+            self.after(200, draw)
+            self.line_chart_widgets["draw"] = draw
+            return card
+
+        def _update_line_chart(self, stats):
+            discovered, resolved = stats.get("open", 0) or 0, stats.get("resolved", 0) or 0
+            self.line_chart_widgets["discovered"] = discovered
+            self.line_chart_widgets["resolved"] = resolved
+            self.line_chart_widgets["discovery_timeline"] = stats.get("discoveryTimeline") or [0, 0, 0, 0, 0, discovered]
+            self.line_chart_widgets["resolution_timeline"] = stats.get("resolutionTimeline") or [0, 0, 0, 0, 0, resolved]
+            draw = self.line_chart_widgets.get("draw")
+            if draw: draw()
+
+        def build_distribution_chart(self, parent, row, col):
+            card = tk.Frame(parent, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=20)
+            card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
+            tk.Label(card, text="CVE Distribution Amongst Products", fg=self.c_white, bg=self.c_bg_card, font=("Arial", 14, "bold")).pack(anchor="w")
+            tk.Label(card, text="Top 5 products by open CVE count", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w", pady=(0, 20))
+
+            canvas = tk.Canvas(card, bg=self.c_bg_card, highlightthickness=0, height=200)
+            canvas.pack(fill=tk.BOTH, expand=True)
+            tk.Label(card, text="Visualized from scoped managed analytics.", fg=self.c_white, bg=self.c_bg_card, font=self.f_normal_bold, justify=tk.LEFT).pack(anchor="w", pady=(10, 0))
+
+            self.distribution_chart["canvas"] = canvas
+            self.distribution_chart["data"] = []
+
+            def right_round_rect(x1, y1, x2, y2, color):
+                r = (y2 - y1) / 2
+                canvas.create_line(x1, y1, x2-r, y1, fill=color, width=2)
+                canvas.create_line(x1, y2, x2-r, y2, fill=color, width=2)
+                canvas.create_line(x1, y1, x1, y2+1, fill=color, width=2)
+                canvas.create_arc(x2-2*r, y1, x2, y2, start=-90, extent=180, style=tk.ARC, outline=color, width=2)
+
+            def draw():
+                w, h = canvas.winfo_width(), canvas.winfo_height()
+                if h < 50:
+                    self.after(200, draw)
+                    return
+                canvas.delete("all")
+
+                data = self.distribution_chart.get("data", [])
+                if not data:
+                    canvas.create_text(w/2, h/2, text="No product CVE data", fill=self.c_gray, font=self.f_small)
                     return
 
-                # Fallback sync if daemon is not running
-                if not getattr(self, "inventory_synced", False):
-                    if not _is_daemon_running():
-                        logging.info("GUI: Daemon not running. Triggering fallback full sync...")
-                        software = get_installed_software_registry()
-                        hardware_data = get_detailed_hardware_profile()
-                        self.zw_client.sync_full(software, hardware_data)
-                        self.inventory_synced = True
-                    else:
-                        logging.info("GUI: Daemon is running. Skipping fallback sync.")
-                        self.inventory_synced = True
+                max_val = max((item[1] for item in data), default=1)
+                pad_left, pad_right, pad_top, pad_bottom = 120, 40, 10, 30
+                chart_w, chart_h = w - pad_left - pad_right, h - pad_top - pad_bottom
 
-                if info:
-                    stats = info.get("stats", {}) or {}
-                    status = "Offline (Cached)" if info.get("from_cache") else "Live"
-                    self.after(0, lambda: self._update_ui(info, stats, status=status))
-                else:
-                    self.after(0, lambda: self.data_status_label.config(text="Loading...", fg=self.c_gray))
+                for i in range(5):
+                    x = pad_left + i * (chart_w / 4)
+                    canvas.create_line(x, pad_top, x, h - pad_bottom, fill=self.c_border)
+                    canvas.create_text(x, h - pad_bottom + 15, text=str(i), fill=self.c_gray, font=self.f_small)
+
+                bar_h, colors = 16, [self.c_yellow] * 4 + [self.c_green]
+                gap = (chart_h - (len(data) * bar_h)) / (len(data) + 1)
+                y = pad_top + gap
+                for i, (name, val, _) in enumerate(data):
+                    color = colors[i] if i < len(colors) else self.c_gray
+                    canvas.create_text(pad_left - 10, y + bar_h/2, text=name, fill=self.c_gray, font=self.f_small, anchor="e")
+                    bw = (val / max_val) * chart_w
+                    right_round_rect(pad_left, y, pad_left + bw, y + bar_h, color)
+                    canvas.create_text(pad_left + bw + 10, y + bar_h/2, text=str(val), fill=self.c_white, font=self.f_normal_bold, anchor="w")
+                    y += bar_h + gap
+
+            self.after(200, draw)
+            self.distribution_chart["draw"] = draw
+            return card
+
+        def build_bar_chart(self, parent, row, col):
+            card = tk.Frame(parent, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=20)
+            card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
+            tk.Label(card, text="Most Affected Product", fg=self.c_white, bg=self.c_bg_card, font=("Arial", 14, "bold")).pack(anchor="w", pady=(0, 15))
+
+            content = tk.Frame(card, bg=self.c_bg_card)
+            content.pack(fill=tk.BOTH, expand=True)
+            content.grid_columnconfigure(0, weight=1); content.grid_columnconfigure(1, weight=0); content.grid_columnconfigure(2, weight=1)
+
+            left_top = tk.Frame(content, bg=self.c_bg_card); left_top.grid(row=0, column=0, sticky="nw")
+            tk.Label(left_top, text="VENDOR", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w")
+            vendor_label = tk.Label(left_top, text="--", fg="#3b82f6", bg=self.c_bg_card, font=("Arial", 18, "bold")); vendor_label.pack(anchor="w")
+
+            right_top = tk.Frame(content, bg=self.c_bg_card); right_top.grid(row=0, column=2, sticky="new")
+            tk.Label(right_top, text="TOTAL CVES", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w")
+            total_label = tk.Label(right_top, text="0", fg=self.c_yellow, bg=self.c_bg_card, font=("Arial", 20, "bold")); total_label.pack(anchor="w", pady=(2, 2))
+
+            bar_bg = tk.Frame(right_top, bg=self.c_border, height=4, width=150); bar_bg.pack(anchor="w", pady=(0, 5)); bar_bg.pack_propagate(False)
+            bar_fg = tk.Frame(bar_bg, bg=self.c_yellow, width=0); bar_fg.pack(side=tk.LEFT, fill=tk.Y)
+            total_sub_label = tk.Label(right_top, text="0 total", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small); total_sub_label.pack(anchor="w", pady=(0, 15))
+
+            left_bot = tk.Frame(content, bg=self.c_bg_card); left_bot.grid(row=1, column=0, sticky="nw")
+            tk.Label(left_bot, text="PRODUCT", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w")
+            product_label = tk.Label(left_bot, text="--", fg=self.c_white, bg=self.c_bg_card, font=("Arial", 18, "bold")); product_label.pack(anchor="w")
+
+            right_bot = tk.Frame(content, bg=self.c_bg_card); right_bot.grid(row=1, column=2, sticky="new")
+            tk.Label(right_bot, text="TOP CVE", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w", pady=(0, 5))
+            pill1 = tk.Frame(right_bot, bg="#112435", highlightbackground="#1b3f60", highlightthickness=1, padx=10, pady=5); pill1.pack(anchor="w", fill=tk.X, pady=(0, 5))
+            top_cve_label = tk.Label(pill1, text="--", fg="#3b82f6", bg="#112435", font=self.f_normal_bold); top_cve_label.pack(anchor="w")
+            pill2 = tk.Frame(right_bot, bg="#361718", highlightbackground="#592022", highlightthickness=1, padx=10, pady=5); pill2.pack(anchor="w", fill=tk.X)
+            cvss_label = tk.Label(pill2, text="CVSS 0.0", fg=self.c_red, bg="#361718", font=self.f_normal_bold); cvss_label.pack(anchor="w")
+
+            tk.Frame(content, bg=self.c_border, width=1).grid(row=0, column=1, rowspan=2, sticky="ns", padx=30)
+
+            self.bar_chart_widgets = {"vendor_label": vendor_label, "total_label": total_label, "total_sub_label": total_sub_label, "product_label": product_label, "top_cve_label": top_cve_label, "cvss_label": cvss_label, "bar_fg": bar_fg, "bar_bg": bar_bg}
+            return card
+
+        def build_pie_chart(self, parent, row, col):
+            card = tk.Frame(parent, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=20)
+            card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
+            tk.Label(card, text="Attack Vector Distribution", fg=self.c_white, bg=self.c_bg_card, font=("Arial", 14, "bold")).pack(anchor="w", pady=(0, 25))
+
+            content = tk.Frame(card, bg=self.c_bg_card); content.pack(fill=tk.BOTH, expand=True)
+            left_frame = tk.Frame(content, bg=self.c_bg_card); left_frame.pack(side=tk.LEFT, fill=tk.Y, padx=(10, 30))
+            donut_canvas = tk.Canvas(left_frame, width=160, height=160, bg=self.c_bg_card, highlightthickness=0); donut_canvas.pack(pady=(10, 0))
+            donut_canvas.create_oval(10, 10, 150, 150, outline=self.c_border, width=12)
+            percent_label = donut_canvas.create_text(80, 70, text="0%", fill="#a855f7", font=("Arial", 22, "bold"))
+            vector_label = donut_canvas.create_text(80, 100, text="AV:N", fill=self.c_gray, font=self.f_small)
+
+            right_frame = tk.Frame(content, bg=self.c_bg_card); right_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+            row_widgets = {}
+            for name, key, color in [("AV:R", "AV:R", "#3b82f6"), ("AV:N", "AV:N", "#a855f7"), ("AV:AN", "AV:AN", "#10b981"), ("AV:L", "AV:L", "#64748b")]:
+                row_f = tk.Frame(right_frame, bg=self.c_bg_card); row_f.pack(fill=tk.X, pady=(0, 12))
+                top_row = tk.Frame(row_f, bg=self.c_bg_card); top_row.pack(fill=tk.X)
+                tk.Frame(top_row, bg=color, width=10, height=10).pack(side=tk.LEFT, pady=5)
+                tk.Label(top_row, text=name, fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(side=tk.LEFT, padx=(10, 0))
+                cl = tk.Label(top_row, text="0", fg=self.c_white, bg=self.c_bg_card, font=self.f_normal_bold); cl.pack(side=tk.RIGHT)
+                bb = tk.Frame(row_f, bg=self.c_border, height=6); bb.pack(fill=tk.X, pady=(5, 0), padx=(20, 0))
+                bf = tk.Frame(bb, bg=color); bf.place(relx=0, rely=0, relwidth=0, relheight=1)
+                row_widgets[key] = {"count_label": cl, "bar_fg": bf}
+
+            total_label = tk.Label(right_frame, text="0", fg=self.c_white, bg=self.c_bg_card, font=("Arial", 12, "bold"))
+            self.pie_chart_widgets = {"canvas": donut_canvas, "percent_label": percent_label, "vector_label": vector_label, "rows": row_widgets, "total_label": total_label}
+            return card
+
+        def build_cve_list(self, parent, row, col, title, key):
+            card = tk.Frame(parent, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=20)
+            card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
+            tk.Label(card, text=title, fg=self.c_white, bg=self.c_bg_card, font=("Arial", 14, "bold")).pack(anchor="w", pady=(0, 15))
+            table = tk.Frame(card, bg=self.c_bg_card); table.pack(fill=tk.BOTH, expand=True)
+            table.grid_columnconfigure(0, weight=3); table.grid_columnconfigure(1, weight=2); table.grid_columnconfigure(2, weight=3)
+            tk.Label(table, text="CVE ID", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).grid(row=0, column=0, sticky="w")
+            tk.Label(table, text="SCORE", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).grid(row=0, column=1, sticky="w")
+            tk.Label(table, text="AFFECTED", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).grid(row=0, column=2, sticky="w")
+            rows = []
+            for r in range(1, 6):
+                cl = tk.Label(table, text="--", fg="#3b82f6", bg=self.c_bg_card, font=self.f_normal_bold, anchor="w"); cl.grid(row=r, column=0, sticky="w", pady=8)
+                sl = tk.Label(table, text="--", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small, anchor="w"); sl.grid(row=r, column=1, sticky="w", pady=8)
+                al = tk.Label(table, text="--", fg=self.c_gray, bg=self.c_bg_card, font=self.f_normal, anchor="w"); al.grid(row=r, column=2, sticky="w", pady=8)
+                rows.append({"cve_label": cl, "sev_label": sl, "aff_label": al})
+            self.cve_tables[key] = rows
+            return card
+
+    class UnifiedSentinelGUI(tk.Tk):
+        def __init__(self, zw_client, force_frame=None):
+            try:
+                import os
+                base_dir = get_base_dir()
+                _append_gui_log(base_dir, f"GUI init: before tk.Tk")
+                _append_gui_log(base_dir, f"GUI init: __file__ is {__file__}")
+                _append_gui_log(base_dir, f"GUI init: TCL_LIBRARY is {os.environ.get('TCL_LIBRARY')}")
+                _append_gui_log(base_dir, f"GUI init: TK_LIBRARY is {os.environ.get('TK_LIBRARY')}")
             except Exception as e:
-                logging.error(f"Dashboard fetch error: {e}")
-        
-        threading.Thread(target=_worker, daemon=True).start()
+                _append_gui_log(get_base_dir(), f"GUI init: logging failed: {e}")
+            super().__init__()
+            self.withdraw()  # Hide window during construction to prevent flickering/jumping
+            self.zw_client = zw_client
+            try:
+                _append_gui_log(get_base_dir(), "GUI init: tk.Tk initialized")
+            except Exception:
+                pass
+            self.title("ZEROWATCH SENTINEL AGENT")
+            self.geometry("1200x800")
+            self.minsize(800, 600)
+            self.resizable(True, True) # Allow resizing and maximizing
+            self.configure(bg="#0d0f14")
 
-    def _update_ui(self, info, stats, status="Live"):
-        fg = self.c_green if status == "Live" else self.c_gray
-        self.data_status_label.config(text=status, fg=fg)
-        
-        product_count = stats.get("productCount")
-        if product_count is None:
-            product_count = info.get("softwareCount", 0)
+            # Set icon if available
+            try:
+                import os
+                import sys
 
-        self._update_metric("products", product_count)
-        self._update_metric("open", stats.get("open", 0))
-        self._update_metric("ignored", stats.get("ignored", 0))
-        self._update_metric("resolved", stats.get("resolved", 0))
+                # Possible locations for the icon file
+                possible_icon_paths = [
+                    os.path.join(os.path.dirname(os.path.abspath(__file__)), "favicon.ico"),
+                    os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "favicon.ico"),
+                    os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "favicon.ico"),
+                    os.path.join(get_base_dir(), "favicon.ico"),
+                ]
 
-        avg_cvss = stats.get("avgCvssOpen", 0)
-        resolution_spd = stats.get("resolutionSpeedHours", 0)
-        self._update_metric("avg_cvss", f"{float(avg_cvss):.2f}")
-        self._update_metric("resolution_spd", f"{float(resolution_spd):.1f} hrs")
-
-        self._update_bar_chart(stats)
-        self._update_distribution_chart(stats)
-        self._update_line_chart(stats)
-        self._update_pie_chart(stats)
-        self._update_cve_list("recent", stats.get("topRecent", []))
-        self._update_cve_list("severe", stats.get("topSevere", []))
-
-    def _update_metric(self, key, value):
-        label = self.metric_labels.get(key)
-        if label:
-            label.config(text=str(value))
-
-    def _update_bar_chart(self, stats):
-        widgets = self.bar_chart_widgets
-        if not widgets: return
-
-        product = stats.get("mostAffectedProduct") or "--"
-        count = stats.get("mostAffectedCount") or 0
-        top_cve = "--"
-        top_score = "0.0"
-        top_severe = stats.get("topSevere") or []
-        if top_severe:
-            top = top_severe[0]
-            top_cve = top.get("cveId") or "--"
-            score = top.get("score")
-            if score is not None:
-                top_score = f"{float(score):.1f}"
-
-        widgets["vendor_label"].config(text=product)
-        widgets["product_label"].config(text=product)
-        widgets["total_label"].config(text=str(count))
-        widgets["total_sub_label"].config(text=f"{count} total")
-        widgets["top_cve_label"].config(text=top_cve)
-        widgets["cvss_label"].config(text=f"CVSS {top_score}")
-
-        bg_width = widgets["bar_bg"].winfo_width() or 1
-        bar_width = min(bg_width, max(0, int(bg_width * min(count / 10, 1))))
-        widgets["bar_fg"].config(width=bar_width)
-
-    def _update_distribution_chart(self, stats):
-        top_products = stats.get("topProducts") or []
-        data = []
-        for entry in top_products[:5]:
-            name = entry.get("name") or "Unknown"
-            count = entry.get("count") or 0
-            data.append((name, count, "")) 
-
-        self.distribution_chart["data"] = data
-        draw = self.distribution_chart.get("draw")
-        if draw: draw()
-
-    def _update_pie_chart(self, stats):
-        widgets = self.pie_chart_widgets
-        if not widgets: return
-
-        counts = stats.get("attackVectorCounts") or {}
-        total = sum(counts.values()) or 0
-        primary_key = max(counts.keys(), key=lambda k: counts.get(k, 0)) if total else "AV:N"
-        primary_count = counts.get(primary_key, 0)
-        percent = int((primary_count / total) * 100) if total else 0
-
-        canvas = widgets["canvas"]
-        canvas.delete("slices")
-        canvas.create_oval(10, 10, 150, 150, outline=self.c_border, width=12, tags="slices")
-
-        start_angle = 90
-        for key, color in [("AV:R", "#3b82f6"), ("AV:N", "#a855f7"), ("AV:AN", "#10b981"), ("AV:L", "#64748b")]:
-            value = counts.get(key, 0)
-            extent = int((value / total) * 360) if total else 0
-            if extent > 0:
-                canvas.create_arc(10, 10, 150, 150, start=start_angle, extent=-extent, style=tk.ARC, outline=color, width=12, tags="slices")
-                start_angle -= extent
-
-        canvas.itemconfig(widgets["percent_label"], text=f"{percent}%")
-        canvas.itemconfig(widgets["vector_label"], text=primary_key)
-        widgets["total_label"].config(text=str(total))
-
-        for key, row in widgets["rows"].items():
-            value = counts.get(key, 0)
-            row["count_label"].config(text=str(value))
-            relwidth = value / total if total else 0
-            row["bar_fg"].place(relx=0, rely=0, relwidth=relwidth, relheight=1)
-
-    def _update_cve_list(self, key, items):
-        rows = self.cve_tables.get(key) or []
-        severity_colors = {"CRITICAL": self.c_red, "HIGH": self.c_orange, "MEDIUM": self.c_yellow, "LOW": self.c_green}
-
-        for idx, row in enumerate(rows):
-            entry = items[idx] if idx < len(items) else {}
-            cve_id = entry.get("cveId") or "--"
-            severity = (entry.get("severity") or "--").upper()
-            score = entry.get("score")
-            score_text = f"{float(score):.1f}" if score is not None else "--"
-            affected = entry.get("affectedProduct") or "--"
-            color = severity_colors.get(severity, self.c_gray)
-
-            row["cve_label"].config(text=cve_id)
-            row["sev_label"].config(text=score_text, fg=color)
-            row["aff_label"].config(text=affected)
-
-    def build_line_chart(self, parent, row, col):
-        card = tk.Frame(parent, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=20)
-        card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
-        tk.Label(card, text="CVE Discovery vs Resolution", fg=self.c_white, bg=self.c_bg_card, font=("Arial", 14, "bold")).pack(anchor="w")
-        tk.Label(card, text="Open vs Resolved", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w", pady=(0, 20))
-        
-        canvas = tk.Canvas(card, bg=self.c_bg_card, highlightthickness=0, height=200)
-        canvas.pack(fill=tk.BOTH, expand=True)
-        
-        status_label = tk.Label(card, text="Waiting for data...", fg=self.c_white, bg=self.c_bg_card, font=self.f_normal_bold, justify=tk.LEFT)
-        status_label.pack(anchor="w", pady=(10, 0))
-        
-        self.line_chart_widgets["status_label"] = status_label
-        
-        def draw():
-            w, h = canvas.winfo_width(), canvas.winfo_height()
-            if h < 50:
-                self.after(200, draw)
-                return
-            canvas.delete("all")
-            
-            pad_left, pad_right, pad_top, pad_bottom = 20, 20, 10, 30
-            chart_w, chart_h = w - pad_left - pad_right, h - pad_top - pad_bottom
-            
-            labels = ["Dec", "Jan", "Feb", "Mar", "Apr", "May"]
-            dx = chart_w / (len(labels) - 1)
-            for i, lbl in enumerate(labels):
-                x = pad_left + i * dx
-                canvas.create_text(x, h - pad_bottom + 15, text=lbl, fill=self.c_gray, font=self.f_small)
-            
-            discovery_timeline = self.line_chart_widgets.get("discovery_timeline") or [0, 0, 0, 0, 0, 0]
-            resolution_timeline = self.line_chart_widgets.get("resolution_timeline") or [0, 0, 0, 0, 0, 0]
-            max_val = max(max(discovery_timeline, default=0), max(resolution_timeline, default=0), 1)
-            
-            def get_y(val): return h - pad_bottom - (val / max_val) * chart_h
-            
-            disc_coords, res_coords = [], []
-            for i in range(len(discovery_timeline)):
-                x = pad_left + (i / (len(discovery_timeline) - 1)) * chart_w if len(discovery_timeline) > 1 else pad_left
-                disc_coords.extend([x, get_y(discovery_timeline[i])])
-            for i in range(len(resolution_timeline)):
-                x = pad_left + (i / (len(resolution_timeline) - 1)) * chart_w if len(resolution_timeline) > 1 else pad_left
-                res_coords.extend([x, get_y(resolution_timeline[i])])
-            
-            for coords, color, fill_color, is_filled in [(disc_coords, self.c_red, "#300a0a", True), (res_coords, self.c_green, "#0a2010", False)]:
-                if is_filled and len(coords) >= 4:
-                    poly_coords = [pad_left, h-pad_bottom] + coords + [w-pad_right, h-pad_bottom]
-                    canvas.create_polygon(poly_coords, fill=fill_color, outline="")
-                if len(coords) >= 4:
-                    canvas.create_line(coords, fill=color, width=2)
-            
-            discovered, resolved = self.line_chart_widgets.get("discovered", 0), self.line_chart_widgets.get("resolved", 0)
-            status_label.config(text=f"May: {discovered} discovered, {resolved} resolved in managed scope.")
-            
-        self.after(200, draw)
-        self.line_chart_widgets["draw"] = draw
-        return card
-
-    def _update_line_chart(self, stats):
-        discovered, resolved = stats.get("open", 0) or 0, stats.get("resolved", 0) or 0
-        self.line_chart_widgets["discovered"] = discovered
-        self.line_chart_widgets["resolved"] = resolved
-        self.line_chart_widgets["discovery_timeline"] = stats.get("discoveryTimeline") or [0, 0, 0, 0, 0, discovered]
-        self.line_chart_widgets["resolution_timeline"] = stats.get("resolutionTimeline") or [0, 0, 0, 0, 0, resolved]
-        draw = self.line_chart_widgets.get("draw")
-        if draw: draw()
-
-    def build_distribution_chart(self, parent, row, col):
-        card = tk.Frame(parent, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=20)
-        card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
-        tk.Label(card, text="CVE Distribution Amongst Products", fg=self.c_white, bg=self.c_bg_card, font=("Arial", 14, "bold")).pack(anchor="w")
-        tk.Label(card, text="Top 5 products by open CVE count", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w", pady=(0, 20))
-        
-        canvas = tk.Canvas(card, bg=self.c_bg_card, highlightthickness=0, height=200)
-        canvas.pack(fill=tk.BOTH, expand=True)
-        tk.Label(card, text="Visualized from scoped managed analytics.", fg=self.c_white, bg=self.c_bg_card, font=self.f_normal_bold, justify=tk.LEFT).pack(anchor="w", pady=(10, 0))
-
-        self.distribution_chart["canvas"] = canvas
-        self.distribution_chart["data"] = []
-        
-        def right_round_rect(x1, y1, x2, y2, color):
-            r = (y2 - y1) / 2
-            canvas.create_line(x1, y1, x2-r, y1, fill=color, width=2)
-            canvas.create_line(x1, y2, x2-r, y2, fill=color, width=2)
-            canvas.create_line(x1, y1, x1, y2+1, fill=color, width=2)
-            canvas.create_arc(x2-2*r, y1, x2, y2, start=-90, extent=180, style=tk.ARC, outline=color, width=2)
-        
-        def draw():
-            w, h = canvas.winfo_width(), canvas.winfo_height()
-            if h < 50:
-                self.after(200, draw)
-                return
-            canvas.delete("all")
-
-            data = self.distribution_chart.get("data", [])
-            if not data:
-                canvas.create_text(w/2, h/2, text="No product CVE data", fill=self.c_gray, font=self.f_small)
-                return
-
-            max_val = max((item[1] for item in data), default=1)
-            pad_left, pad_right, pad_top, pad_bottom = 120, 40, 10, 30
-            chart_w, chart_h = w - pad_left - pad_right, h - pad_top - pad_bottom
-            
-            for i in range(5):
-                x = pad_left + i * (chart_w / 4)
-                canvas.create_line(x, pad_top, x, h - pad_bottom, fill=self.c_border)
-                canvas.create_text(x, h - pad_bottom + 15, text=str(i), fill=self.c_gray, font=self.f_small)
-            
-            bar_h, colors = 16, [self.c_yellow] * 4 + [self.c_green]
-            gap = (chart_h - (len(data) * bar_h)) / (len(data) + 1)
-            y = pad_top + gap
-            for i, (name, val, _) in enumerate(data):
-                color = colors[i] if i < len(colors) else self.c_gray
-                canvas.create_text(pad_left - 10, y + bar_h/2, text=name, fill=self.c_gray, font=self.f_small, anchor="e")
-                bw = (val / max_val) * chart_w
-                right_round_rect(pad_left, y, pad_left + bw, y + bar_h, color)
-                canvas.create_text(pad_left + bw + 10, y + bar_h/2, text=str(val), fill=self.c_white, font=self.f_normal_bold, anchor="w")
-                y += bar_h + gap
-                
-        self.after(200, draw)
-        self.distribution_chart["draw"] = draw
-        return card
-
-    def build_bar_chart(self, parent, row, col):
-        card = tk.Frame(parent, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=20)
-        card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
-        tk.Label(card, text="Most Affected Product", fg=self.c_white, bg=self.c_bg_card, font=("Arial", 14, "bold")).pack(anchor="w", pady=(0, 15))
-        
-        content = tk.Frame(card, bg=self.c_bg_card)
-        content.pack(fill=tk.BOTH, expand=True)
-        content.grid_columnconfigure(0, weight=1); content.grid_columnconfigure(1, weight=0); content.grid_columnconfigure(2, weight=1)
-        
-        left_top = tk.Frame(content, bg=self.c_bg_card); left_top.grid(row=0, column=0, sticky="nw")
-        tk.Label(left_top, text="VENDOR", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w")
-        vendor_label = tk.Label(left_top, text="--", fg="#3b82f6", bg=self.c_bg_card, font=("Arial", 18, "bold")); vendor_label.pack(anchor="w")
-        
-        right_top = tk.Frame(content, bg=self.c_bg_card); right_top.grid(row=0, column=2, sticky="new")
-        tk.Label(right_top, text="TOTAL CVES", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w")
-        total_label = tk.Label(right_top, text="0", fg=self.c_yellow, bg=self.c_bg_card, font=("Arial", 20, "bold")); total_label.pack(anchor="w", pady=(2, 2))
-        
-        bar_bg = tk.Frame(right_top, bg=self.c_border, height=4, width=150); bar_bg.pack(anchor="w", pady=(0, 5)); bar_bg.pack_propagate(False)
-        bar_fg = tk.Frame(bar_bg, bg=self.c_yellow, width=0); bar_fg.pack(side=tk.LEFT, fill=tk.Y)
-        total_sub_label = tk.Label(right_top, text="0 total", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small); total_sub_label.pack(anchor="w", pady=(0, 15))
-        
-        left_bot = tk.Frame(content, bg=self.c_bg_card); left_bot.grid(row=1, column=0, sticky="nw")
-        tk.Label(left_bot, text="PRODUCT", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w")
-        product_label = tk.Label(left_bot, text="--", fg=self.c_white, bg=self.c_bg_card, font=("Arial", 18, "bold")); product_label.pack(anchor="w")
-
-        right_bot = tk.Frame(content, bg=self.c_bg_card); right_bot.grid(row=1, column=2, sticky="new")
-        tk.Label(right_bot, text="TOP CVE", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(anchor="w", pady=(0, 5))
-        pill1 = tk.Frame(right_bot, bg="#112435", highlightbackground="#1b3f60", highlightthickness=1, padx=10, pady=5); pill1.pack(anchor="w", fill=tk.X, pady=(0, 5))
-        top_cve_label = tk.Label(pill1, text="--", fg="#3b82f6", bg="#112435", font=self.f_normal_bold); top_cve_label.pack(anchor="w")
-        pill2 = tk.Frame(right_bot, bg="#361718", highlightbackground="#592022", highlightthickness=1, padx=10, pady=5); pill2.pack(anchor="w", fill=tk.X)
-        cvss_label = tk.Label(pill2, text="CVSS 0.0", fg=self.c_red, bg="#361718", font=self.f_normal_bold); cvss_label.pack(anchor="w")
-
-        tk.Frame(content, bg=self.c_border, width=1).grid(row=0, column=1, rowspan=2, sticky="ns", padx=30)
-
-        self.bar_chart_widgets = {"vendor_label": vendor_label, "total_label": total_label, "total_sub_label": total_sub_label, "product_label": product_label, "top_cve_label": top_cve_label, "cvss_label": cvss_label, "bar_fg": bar_fg, "bar_bg": bar_bg}
-        return card
-
-    def build_pie_chart(self, parent, row, col):
-        card = tk.Frame(parent, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=20)
-        card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
-        tk.Label(card, text="Attack Vector Distribution", fg=self.c_white, bg=self.c_bg_card, font=("Arial", 14, "bold")).pack(anchor="w", pady=(0, 25))
-        
-        content = tk.Frame(card, bg=self.c_bg_card); content.pack(fill=tk.BOTH, expand=True)
-        left_frame = tk.Frame(content, bg=self.c_bg_card); left_frame.pack(side=tk.LEFT, fill=tk.Y, padx=(10, 30))
-        donut_canvas = tk.Canvas(left_frame, width=160, height=160, bg=self.c_bg_card, highlightthickness=0); donut_canvas.pack(pady=(10, 0))
-        donut_canvas.create_oval(10, 10, 150, 150, outline=self.c_border, width=12)
-        percent_label = donut_canvas.create_text(80, 70, text="0%", fill="#a855f7", font=("Arial", 22, "bold"))
-        vector_label = donut_canvas.create_text(80, 100, text="AV:N", fill=self.c_gray, font=self.f_small)
-        
-        right_frame = tk.Frame(content, bg=self.c_bg_card); right_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        row_widgets = {}
-        for name, key, color in [("AV:R", "AV:R", "#3b82f6"), ("AV:N", "AV:N", "#a855f7"), ("AV:AN", "AV:AN", "#10b981"), ("AV:L", "AV:L", "#64748b")]:
-            row_f = tk.Frame(right_frame, bg=self.c_bg_card); row_f.pack(fill=tk.X, pady=(0, 12))
-            top_row = tk.Frame(row_f, bg=self.c_bg_card); top_row.pack(fill=tk.X)
-            tk.Frame(top_row, bg=color, width=10, height=10).pack(side=tk.LEFT, pady=5)
-            tk.Label(top_row, text=name, fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).pack(side=tk.LEFT, padx=(10, 0))
-            cl = tk.Label(top_row, text="0", fg=self.c_white, bg=self.c_bg_card, font=self.f_normal_bold); cl.pack(side=tk.RIGHT)
-            bb = tk.Frame(row_f, bg=self.c_border, height=6); bb.pack(fill=tk.X, pady=(5, 0), padx=(20, 0))
-            bf = tk.Frame(bb, bg=color); bf.place(relx=0, rely=0, relwidth=0, relheight=1)
-            row_widgets[key] = {"count_label": cl, "bar_fg": bf}
-                
-        total_label = tk.Label(right_frame, text="0", fg=self.c_white, bg=self.c_bg_card, font=("Arial", 12, "bold"))
-        self.pie_chart_widgets = {"canvas": donut_canvas, "percent_label": percent_label, "vector_label": vector_label, "rows": row_widgets, "total_label": total_label}
-        return card
-
-    def build_cve_list(self, parent, row, col, title, key):
-        card = tk.Frame(parent, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, padx=20, pady=20)
-        card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
-        tk.Label(card, text=title, fg=self.c_white, bg=self.c_bg_card, font=("Arial", 14, "bold")).pack(anchor="w", pady=(0, 15))
-        table = tk.Frame(card, bg=self.c_bg_card); table.pack(fill=tk.BOTH, expand=True)
-        table.grid_columnconfigure(0, weight=3); table.grid_columnconfigure(1, weight=2); table.grid_columnconfigure(2, weight=3)
-        tk.Label(table, text="CVE ID", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).grid(row=0, column=0, sticky="w")
-        tk.Label(table, text="SCORE", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).grid(row=0, column=1, sticky="w")
-        tk.Label(table, text="AFFECTED", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small).grid(row=0, column=2, sticky="w")
-        rows = []
-        for r in range(1, 6):
-            cl = tk.Label(table, text="--", fg="#3b82f6", bg=self.c_bg_card, font=self.f_normal_bold, anchor="w"); cl.grid(row=r, column=0, sticky="w", pady=8)
-            sl = tk.Label(table, text="--", fg=self.c_gray, bg=self.c_bg_card, font=self.f_small, anchor="w"); sl.grid(row=r, column=1, sticky="w", pady=8)
-            al = tk.Label(table, text="--", fg=self.c_gray, bg=self.c_bg_card, font=self.f_normal, anchor="w"); al.grid(row=r, column=2, sticky="w", pady=8)
-            rows.append({"cve_label": cl, "sev_label": sl, "aff_label": al})
-        self.cve_tables[key] = rows
-        return card
-
-class UnifiedSentinelGUI(tk.Tk):
-    def __init__(self, zw_client, force_frame=None):
-        try:
-            import os
-            base_dir = get_base_dir()
-            _append_gui_log(base_dir, f"GUI init: before tk.Tk")
-            _append_gui_log(base_dir, f"GUI init: __file__ is {__file__}")
-            _append_gui_log(base_dir, f"GUI init: TCL_LIBRARY is {os.environ.get('TCL_LIBRARY')}")
-            _append_gui_log(base_dir, f"GUI init: TK_LIBRARY is {os.environ.get('TK_LIBRARY')}")
-        except Exception as e:
-            _append_gui_log(get_base_dir(), f"GUI init: logging failed: {e}")
-        super().__init__()
-        self.withdraw()  # Hide window during construction to prevent flickering/jumping
-        self.zw_client = zw_client
-        try:
-            _append_gui_log(get_base_dir(), "GUI init: tk.Tk initialized")
-        except Exception:
-            pass
-        self.title("ZEROWATCH SENTINEL AGENT")
-        self.geometry("1200x800")
-        self.minsize(800, 600)
-        self.resizable(True, True) # Allow resizing and maximizing
-        self.configure(bg="#0d0f14")
-        
-        # Set icon if available
-        try:
-            import os
-            import sys
-            
-            # Possible locations for the icon file
-            possible_icon_paths = [
-                os.path.join(os.path.dirname(os.path.abspath(__file__)), "favicon.ico"),
-                os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "favicon.ico"),
-                os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "favicon.ico"),
-                os.path.join(get_base_dir(), "favicon.ico"),
-            ]
-            
-            icon_loaded = False
-            for icon_path in possible_icon_paths:
-                if os.path.exists(icon_path):
-                    try:
-                        # Try iconbitmap first for taskbar grouping
-                        self.iconbitmap(icon_path)
-                        # Also set iconphoto for broader support
-                        img = tk.PhotoImage(file=icon_path)
-                        self.iconphoto(True, img)
-                        icon_loaded = True
-                        break
-                    except Exception:
+                icon_loaded = False
+                for icon_path in possible_icon_paths:
+                    if os.path.exists(icon_path):
                         try:
+                            # Try iconbitmap first for taskbar grouping
+                            self.iconbitmap(icon_path)
+                            # Also set iconphoto for broader support
                             img = tk.PhotoImage(file=icon_path)
                             self.iconphoto(True, img)
                             icon_loaded = True
                             break
                         except Exception:
-                            continue
-        except Exception as e:
-            _append_gui_log(get_base_dir(), f"GUI icon load failed: {e}")
+                            try:
+                                img = tk.PhotoImage(file=icon_path)
+                                self.iconphoto(True, img)
+                                icon_loaded = True
+                                break
+                            except Exception:
+                                continue
+            except Exception as e:
+                _append_gui_log(get_base_dir(), f"GUI icon load failed: {e}")
 
-        # Final Taskbar Icon Force (Windows OS level)
-        if sys.platform == "win32":
+            # Final Taskbar Icon Force (Windows OS level)
+            if sys.platform == "win32":
+                try:
+                    icon_path = self._resolve_icon_path()
+                    if icon_path:
+                        from ctypes import windll
+                        hwnd = windll.user32.GetParent(self.winfo_id())
+                        # Load icon using shell32 to ensure it is handled as a proper HICON
+                        hicon = windll.user32.LoadImageW(0, icon_path, 1, 0, 0, 0x00000010)
+                        if hicon:
+                            windll.user32.SendMessageW(hwnd, 0x0080, 1, hicon) # ICON_BIG
+                            windll.user32.SendMessageW(hwnd, 0x0080, 0, hicon) # ICON_SMALL
+                except Exception:
+                    pass
+
+            self.current_frame = None
+
+            if force_frame == "enroll":
+                self.show_enrollment()
+            elif force_frame == "dashboard":
+                self.show_dashboard()
+            else:
+                # Default routing logic: strictly check enrollment status
+                if self.zw_client.is_enrolled():
+                    self.show_dashboard()
+                else:
+                    self.show_enrollment()
+
+            # Start notification listener and socket
+            self.zw_client.connect_socket()
+            self.process_notifications()
+
+            self.after(50, self._bring_to_front)
+            self.after(200, self._force_show_window)
+
+        def _bring_to_front(self):
             try:
-                icon_path = self._resolve_icon_path()
-                if icon_path:
-                    from ctypes import windll
-                    hwnd = windll.user32.GetParent(self.winfo_id())
-                    # Load icon using shell32 to ensure it is handled as a proper HICON
-                    hicon = windll.user32.LoadImageW(0, icon_path, 1, 0, 0, 0x00000010)
-                    if hicon:
-                        windll.user32.SendMessageW(hwnd, 0x0080, 1, hicon) # ICON_BIG
-                        windll.user32.SendMessageW(hwnd, 0x0080, 0, hicon) # ICON_SMALL
+                self.deiconify()
+                self.lift()
+                self.attributes("-topmost", True)
+                self.focus_force()
+                self.after(150, lambda: self.attributes("-topmost", False))
             except Exception:
                 pass
 
-        self.current_frame = None
-        
-        if force_frame == "enroll":
-            self.show_enrollment()
-        elif force_frame == "dashboard":
-            self.show_dashboard()
-        else:
-            # Default routing logic: strictly check enrollment status
-            if self.zw_client.is_enrolled():
-                self.show_dashboard()
-            else:
-                self.show_enrollment()
+        def _force_show_window(self):
+            if sys.platform != "win32":
+                return
+            try:
+                hwnd = self.winfo_id()
+                ctypes.windll.user32.ShowWindow(hwnd, 9)
+                ctypes.windll.user32.SetForegroundWindow(hwnd)
+                _append_gui_log(get_base_dir(), f"GUI init: forced show hwnd={hwnd}")
+            except Exception:
+                pass
 
-        # Start notification listener and socket
-        self.zw_client.connect_socket()
-        self.process_notifications()
+        def report_callback_exception(self, exc, val, tb):
+            try:
+                _append_gui_log(get_base_dir(), f"GUI callback exception: {val}")
+            except Exception:
+                pass
+            logging.error("GUI callback exception", exc_info=(exc, val, tb))
 
-        self.after(50, self._bring_to_front)
-        self.after(200, self._force_show_window)
-
-    def _bring_to_front(self):
-        try:
-            self.deiconify()
-            self.lift()
-            self.attributes("-topmost", True)
-            self.focus_force()
-            self.after(150, lambda: self.attributes("-topmost", False))
-        except Exception:
-            pass
-
-    def _force_show_window(self):
-        if sys.platform != "win32":
-            return
-        try:
-            hwnd = self.winfo_id()
-            ctypes.windll.user32.ShowWindow(hwnd, 9)
-            ctypes.windll.user32.SetForegroundWindow(hwnd)
-            _append_gui_log(get_base_dir(), f"GUI init: forced show hwnd={hwnd}")
-        except Exception:
-            pass
-
-    def report_callback_exception(self, exc, val, tb):
-        try:
-            _append_gui_log(get_base_dir(), f"GUI callback exception: {val}")
-        except Exception:
-            pass
-        logging.error("GUI callback exception", exc_info=(exc, val, tb))
-
-    def process_notifications(self):
-        """Check the client's notification queue and react."""
-        try:
-            # Periodic fallback poll
-            if hasattr(self.zw_client, "last_poll_at"):
-                if time.time() - self.zw_client.last_poll_at > 30:
-                    self.zw_client.poll_notifications()
+        def process_notifications(self):
+            """Check the client's notification queue and react."""
+            try:
+                # Periodic fallback poll
+                if hasattr(self.zw_client, "last_poll_at"):
+                    if time.time() - self.zw_client.last_poll_at > 30:
+                        self.zw_client.poll_notifications()
+                        self.zw_client.last_poll_at = time.time()
+                else:
                     self.zw_client.last_poll_at = time.time()
-            else:
-                self.zw_client.last_poll_at = time.time()
-                self.zw_client.poll_notifications()
+                    self.zw_client.poll_notifications()
 
-            while self.zw_client.notification_queue:
-                notif = self.zw_client.notification_queue.pop(0)
-                ntype = notif.get("type")
-                data = notif.get("data")
-                
-                logging.info(f"[GUI] Processing notification: {ntype}")
-                
-                if ntype == "unlink":
-                    # Proactive verification
-                    _append_gui_log(self.zw_client.base_dir, "[GUI] Real-time unlink signal received. Verifying...")
-                    if self.zw_client.heartbeat() == "unlinked":
-                         _append_gui_log(self.zw_client.base_dir, "[GUI] Remote unlink VERIFIED by server.")
-                         self.zw_client.clear_local_state()
-                         from tkinter import messagebox
-                         messagebox.showwarning(
-                             "Security Update",
-                             "This device has been unlinked by the administrator.\n\n"
-                             "Local security data has been wiped and enrollment reset."
-                         )
-                         self.show_enrollment()
-                    else:
-                         _append_gui_log(self.zw_client.base_dir, "[GUI] Unlink signal could not be verified (Spoof?). Ignoring.")
-                
-                elif ntype == "deep_scan":
-                    target_folder = "C:\\"
-                    if isinstance(data, dict) and data.get("target_folder"):
-                        target_folder = str(data.get("target_folder")).strip()
-                    
-                    _append_gui_log(self.zw_client.base_dir, f"[GUI] Deep scan command received for {target_folder}. Starting background scan...")
-                    def _scan_thread(t_folder):
-                        sbom_data = run_syft_deep_scan(self.zw_client.base_dir, t_folder)
-                        if sbom_data:
-                            _append_gui_log(self.zw_client.base_dir, "[GUI] Deep scan completed. Sending to server...")
-                            success = self.zw_client.send_sbom(sbom_data)
-                            if success:
-                                _append_gui_log(self.zw_client.base_dir, "[GUI] SBOM successfully sent.")
-                            else:
-                                _append_gui_log(self.zw_client.base_dir, "[GUI] Failed to send SBOM data.")
+                while self.zw_client.notification_queue:
+                    notif = self.zw_client.notification_queue.pop(0)
+                    ntype = notif.get("type")
+                    data = notif.get("data")
+
+                    logging.info(f"[GUI] Processing notification: {ntype}")
+
+                    if ntype == "unlink":
+                        # Proactive verification
+                        _append_gui_log(self.zw_client.base_dir, "[GUI] Real-time unlink signal received. Verifying...")
+                        if self.zw_client.heartbeat() == "unlinked":
+                             _append_gui_log(self.zw_client.base_dir, "[GUI] Remote unlink VERIFIED by server.")
+                             self.zw_client.clear_local_state()
+                             from tkinter import messagebox
+                             messagebox.showwarning(
+                                 "Security Update",
+                                 "This device has been unlinked by the administrator.\n\n"
+                                 "Local security data has been wiped and enrollment reset."
+                             )
+                             self.show_enrollment()
                         else:
-                            _append_gui_log(self.zw_client.base_dir, "[GUI] Deep scan failed.")
-                    
-                    threading.Thread(target=_scan_thread, args=(target_folder,), daemon=True).start()
+                             _append_gui_log(self.zw_client.base_dir, "[GUI] Unlink signal could not be verified (Spoof?). Ignoring.")
 
-                elif ntype == "feed_ready":
-                    # Debounce: don't refresh more than once every 5 seconds from notifications
-                    now = time.time()
-                    last_refresh = getattr(self, "_last_notif_refresh", 0)
-                    payload_status = ""
-                    if isinstance(data, dict):
-                        payload_status = str(data.get("status") or "").strip().lower()
+                    elif ntype == "deep_scan":
+                        target_folder = "C:\\"
+                        if isinstance(data, dict) and data.get("target_folder"):
+                            target_folder = str(data.get("target_folder")).strip()
 
-                    if payload_status == "approved":
-                        # Ensure first inventory reaches backend immediately after admin approval.
-                        if not _is_daemon_running():
-                            self.zw_client.trigger_approval_sync(
-                                reason="feed_ready_approved",
-                                min_interval=90,
-                            )
-                        else:
-                            logging.info("[GUI] Daemon is running; skipping trigger_approval_sync.")
-                    
-                    if now - last_refresh > 5:
-                        self._last_notif_refresh = now
-                        # If we are in enrollment waiting, switch to dashboard
-                        if isinstance(self.current_frame, EnrollmentFrame):
-                            status = self.zw_client.refresh_join_status_once()
-                            if status.get("status") == "approved" and self.zw_client.jwt:
-                                if not _is_daemon_running():
-                                    self.zw_client.trigger_approval_sync(
-                                        reason="enrollment_approved",
-                                        min_interval=90,
-                                    )
+                        _append_gui_log(self.zw_client.base_dir, f"[GUI] Deep scan command received for {target_folder}. Starting background scan...")
+                        def _scan_thread(t_folder):
+                            sbom_data = run_syft_deep_scan(self.zw_client.base_dir, t_folder)
+                            if sbom_data:
+                                _append_gui_log(self.zw_client.base_dir, "[GUI] Deep scan completed. Sending to server...")
+                                success = self.zw_client.send_sbom(sbom_data)
+                                if success:
+                                    _append_gui_log(self.zw_client.base_dir, "[GUI] SBOM successfully sent.")
                                 else:
-                                    logging.info("[GUI] Daemon is running; skipping trigger_approval_sync.")
-                                self.show_dashboard()
-                        elif isinstance(self.current_frame, DashboardFrame):
-                            # Just refresh the dashboard data
-                            self.current_frame.refresh_data()
-                    else:
-                        logging.info("[GUI] Coalesced redundant feed_ready notification")
-        except Exception as exc:
-            logging.error("[GUI] Notification processing failed: %s", exc)
-        self.after(2000, self.process_notifications)
+                                    _append_gui_log(self.zw_client.base_dir, "[GUI] Failed to send SBOM data.")
+                            else:
+                                _append_gui_log(self.zw_client.base_dir, "[GUI] Deep scan failed.")
 
-    def show_enrollment(self):
-        if isinstance(self.current_frame, EnrollmentFrame):
-            return
-        self.title("ZEROWATCH SENTINEL AGENT — ENROLLMENT")
-        self._switch_frame(EnrollmentFrame)
+                        threading.Thread(target=_scan_thread, args=(target_folder,), daemon=True).start()
 
-    def show_dashboard(self):
-        if isinstance(self.current_frame, DashboardFrame):
-            return
-        self.title("ZEROWATCH SENTINEL AGENT — DASHBOARD")
-        self._switch_frame(DashboardFrame)
+                    elif ntype == "feed_ready":
+                        # Debounce: don't refresh more than once every 5 seconds from notifications
+                        now = time.time()
+                        last_refresh = getattr(self, "_last_notif_refresh", 0)
+                        payload_status = ""
+                        if isinstance(data, dict):
+                            payload_status = str(data.get("status") or "").strip().lower()
 
-    def _switch_frame(self, frame_class):
-        new_frame = frame_class(self, self.zw_client)
-        if self.current_frame:
-            self.current_frame.destroy()
-        self.current_frame = new_frame
-        self.current_frame.pack(fill=tk.BOTH, expand=True)
+                        if payload_status == "approved":
+                            # Ensure first inventory reaches backend immediately after admin approval.
+                            if not _is_daemon_running():
+                                self.zw_client.trigger_approval_sync(
+                                    reason="feed_ready_approved",
+                                    min_interval=90,
+                                )
+                            else:
+                                logging.info("[GUI] Daemon is running; skipping trigger_approval_sync.")
+
+                        if now - last_refresh > 5:
+                            self._last_notif_refresh = now
+                            # If we are in enrollment waiting, switch to dashboard
+                            if isinstance(self.current_frame, EnrollmentFrame):
+                                status = self.zw_client.refresh_join_status_once()
+                                if status.get("status") == "approved" and self.zw_client.jwt:
+                                    if not _is_daemon_running():
+                                        self.zw_client.trigger_approval_sync(
+                                            reason="enrollment_approved",
+                                            min_interval=90,
+                                        )
+                                    else:
+                                        logging.info("[GUI] Daemon is running; skipping trigger_approval_sync.")
+                                    self.show_dashboard()
+                            elif isinstance(self.current_frame, DashboardFrame):
+                                # Just refresh the dashboard data
+                                self.current_frame.refresh_data()
+                        else:
+                            logging.info("[GUI] Coalesced redundant feed_ready notification")
+            except Exception as exc:
+                logging.error("[GUI] Notification processing failed: %s", exc)
+            self.after(2000, self.process_notifications)
+
+        def show_enrollment(self):
+            if isinstance(self.current_frame, EnrollmentFrame):
+                return
+            self.title("ZEROWATCH SENTINEL AGENT — ENROLLMENT")
+            self._switch_frame(EnrollmentFrame)
+
+        def show_dashboard(self):
+            if isinstance(self.current_frame, DashboardFrame):
+                return
+            self.title("ZEROWATCH SENTINEL AGENT — DASHBOARD")
+            self._switch_frame(DashboardFrame)
+
+        def _switch_frame(self, frame_class):
+            new_frame = frame_class(self, self.zw_client)
+            if self.current_frame:
+                self.current_frame.destroy()
+            self.current_frame = new_frame
+            self.current_frame.pack(fill=tk.BOTH, expand=True)
+
+else:
+    # Stub classes when tkinter is not available
+    class EnrollmentFrame:
+        def __init__(self, *args, **kwargs):
+            raise RuntimeError("GUI mode requires tkinter. Please install python3-tk.")
+
+    class DashboardFrame:
+        def __init__(self, *args, **kwargs):
+            raise RuntimeError("GUI mode requires tkinter. Please install python3-tk.")
+
+    class UnifiedSentinelGUI:
+        def __init__(self, *args, **kwargs):
+            raise RuntimeError("GUI mode requires tkinter. Please install python3-tk.")
+
 
 def _is_daemon_running():
     if sys.platform != "win32":
