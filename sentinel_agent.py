@@ -226,6 +226,19 @@ except ImportError:
 
 import math
 
+
+def _tkinter_install_hint():
+    if sys.platform == "darwin":
+        return (
+            "Install a Python build with Tk support (for example the python.org installer) "
+            "or use a Homebrew Python that is linked against tcl-tk."
+        )
+    if sys.platform.startswith("linux"):
+        return "Install the tkinter package for your distribution (for example: sudo apt install python3-tk)."
+    if sys.platform == "win32":
+        return "Reinstall Python with Tcl/Tk support enabled."
+    return "Install a Python build that includes tkinter support."
+
 AGENT_VERSION = "1.1.1"
 KILL_PASSWORD = "Pass@123" # Fallback offline password
 MUTEX_NAME = "Global\\SentinelAgent_ZeroWatch_4F9A2E1B"
@@ -6776,15 +6789,15 @@ else:
     # Stub classes when tkinter is not available
     class EnrollmentFrame:
         def __init__(self, *args, **kwargs):
-            raise RuntimeError("GUI mode requires tkinter. Please install python3-tk.")
+            raise RuntimeError(f"GUI mode requires tkinter. {_tkinter_install_hint()}")
 
     class DashboardFrame:
         def __init__(self, *args, **kwargs):
-            raise RuntimeError("GUI mode requires tkinter. Please install python3-tk.")
+            raise RuntimeError(f"GUI mode requires tkinter. {_tkinter_install_hint()}")
 
     class UnifiedSentinelGUI:
         def __init__(self, *args, **kwargs):
-            raise RuntimeError("GUI mode requires tkinter. Please install python3-tk.")
+            raise RuntimeError(f"GUI mode requires tkinter. {_tkinter_install_hint()}")
 
 
 def _is_daemon_running():
@@ -6921,10 +6934,128 @@ def prompt_consent(base_dir, force_show=False):
     return True
 
 
+def _prompt_consent_terminal(base_dir):
+    consent_file = os.path.join(_secure_state_dir(base_dir), "consent_accepted.dat")
+    if os.path.exists(consent_file):
+        return True
+
+    print("DATA COLLECTION CONSENT")
+    print()
+    print("ZeroWatch Sentinel Agent collects the following data points to secure your endpoint:")
+    print()
+    print("- Hostname & Username")
+    print("- MAC Address & IP Address")
+    print("- Hardware Identifiers (CPU ID, Disk Serial, BIOS UUID, Motherboard Serial)")
+    print("- Installed Software & Versions (via Registry)")
+    print()
+    print("This data is securely transmitted to your organization's ZeroWatch dashboard.")
+    print("By typing 'y', you consent to this data collection.")
+    print()
+
+    answer = input("Accept and continue? [y/N]: ").strip().lower()
+    if answer not in {"y", "yes"}:
+        sys.exit(0)
+
+    try:
+        os.makedirs(os.path.dirname(consent_file), exist_ok=True)
+        with open(consent_file, "w") as handle:
+            handle.write("1")
+    except Exception:
+        pass
+    return True
+
+
+def _run_terminal_interactive(zw_client):
+    base_dir = zw_client.base_dir
+    _prompt_consent_terminal(base_dir)
+
+    try:
+        if not _is_daemon_running():
+            _spawn_daemon_process()
+    except Exception:
+        pass
+
+    is_enrolled_locally = zw_client.is_enrolled()
+
+    if is_enrolled_locally:
+        logging.info("Startup: Device enrolled locally. Verifying with server (2s timeout)...")
+        verify_res = zw_client.refresh_join_status_once()
+        if verify_res.get("status") in {"denied", "unlinked"}:
+            logging.info("Startup: Server rejected enrollment. Wiping local state.")
+            zw_client.clear_local_state()
+            is_enrolled_locally = False
+        else:
+            logging.info(f"Startup: Server verification result: {verify_res.get('status')}")
+
+    if is_enrolled_locally:
+        logging.info("Startup: Proceeding to dashboard CLI.")
+        if not _is_daemon_running():
+            try:
+                started, pid = _spawn_daemon_process()
+                if started:
+                    logging.info("Interactive launch auto-started daemon (pid=%s).", pid)
+                else:
+                    logging.warning("Interactive launch attempted daemon auto-start but process did not stay alive.")
+            except Exception as exc:
+                logging.warning("Interactive launch failed to auto-start daemon: %s", exc)
+        main_cli(zw_client)
+        return
+
+    logging.info("Startup: Proceeding to enrollment CLI.")
+    enrolled = enrollment_cli(zw_client)
+    if not enrolled:
+        return
+
+    _print_banner()
+    _top("INITIALIZING PROTECTION")
+    _blank()
+    _row(f"  {C.CYAN}Running initial inventory scan...{C.R}")
+    _blank()
+    _bot()
+    print()
+
+    try:
+        software = get_installed_software_registry()
+        hardware_data = get_detailed_hardware_profile()
+        _spinner("Scanning software inventory...", duration=0.5)
+        _spinner("Scanning hardware profile...", duration=0.5)
+
+        sync_ok = zw_client.sync_full(software, hardware_data)
+        if sync_ok:
+            _spinner("Synced inventory to server", duration=0.3)
+        else:
+            _spinner("Inventory queued (will sync when daemon starts)", duration=0.3)
+
+        zw_client.heartbeat()
+        zw_client.log_event("STARTUP", {
+            "version": AGENT_VERSION,
+            "status": "active",
+            "trigger": "post-enrollment",
+            "software_count": len(software),
+        })
+    except Exception as e:
+        logging.warning(f"Post-enrollment sync error (non-fatal): {e}")
+
+    started, pid = _spawn_daemon_process()
+    _print_banner()
+    _top("PROTECTION ACTIVE")
+    _blank()
+    if started:
+        _row(f"  {C.SUCCESS}SentinelAgent is running in background (PID {pid}).{C.R}")
+    else:
+        _row(f"  {C.WARN}Agent was enrolled, but daemon is not running yet.{C.R}")
+    _row(f"  {C.MUTED}You may close this window safely.{C.R}")
+    _blank()
+    _bot()
+    print()
+    time.sleep(3)
+    return
+
+
 def run_interactive():
     """Redesigned interactive entry point."""
-    if tk is None:
-        print("Interactive GUI mode requires tkinter. Please install python3-tk on Linux (e.g., sudo apt install python3-tk).")
+    if tk is None and sys.platform == "win32":
+        print(f"Interactive GUI mode requires tkinter. {_tkinter_install_hint()}")
         sys.exit(1)
     try:
         # Set AppUserModelID to ensure the taskbar icon matches the window icon
@@ -6977,6 +7108,12 @@ def run_interactive():
             asset_name=asset_name,
         )
         _append_gui_log(base_dir, "GUI startup: client initialized")
+
+        use_gui = sys.platform == "win32" and tk is not None
+
+        if not use_gui:
+            _run_terminal_interactive(zw_client)
+            return
 
         if not zw_client.is_enrolled():
             prompt_consent(base_dir, force_show=True)
