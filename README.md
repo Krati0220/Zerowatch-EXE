@@ -51,3 +51,27 @@ SentinelAgent.exe --daemon
 ```
 
 For more detailed information regarding the implementation and architecture, refer to `AGENT_DOCUMENTATION.md`.
+
+## Recent Changes (summary)
+
+The following notable updates have been made in the latest code changes (agent version `1.1.1`):
+
+- **Version bump**: Agent version updated to `1.1.1`.
+- **Encrypted logging**: Log files are now written using an `EncryptedFileHandler` that stores logs encrypted at rest (DPAPI on Windows, platform secure store otherwise).
+- **DPAPI / Secure-store support**: Windows DPAPI helpers were added and non-Windows platforms use a `PlatformFactory` secure store abstraction for encrypt/decrypt operations.
+- **Offline queue encryption**: Offline API request queue and join-state files are stored encrypted to protect sensitive payloads.
+- **Certificate pinning improvements**: SPKI pin loading now supports hardcoded pins, `agent_config.json` overrides, development-mode override, and strict blocking of unpinned HTTPS endpoints.
+- **Pinned HTTP session**: The client uses a `PinnedSession` (SPKI pinning adapter) and distinct retry adapters for `http`/`https` to improve transport security and reliability.
+- **Base API URL resolution**: New resolution order for backend URL: environment override -> local `agent_config.json` -> build-time constant -> localhost fallback. Also supports a forced bake-in `FORCED_BASE_API_URL` from builds.
+- **WebSocket support**: Real-time notifications via `socketio.Client` were added with background connect/disconnect handlers and fallback polling.
+- **SBOM endpoint**: Added `send_sbom()` helper to POST SBOM data to the backend with JWT auth.
+- **Crash diagnostics**: Global crash handler writes a crash log to the user's Desktop and (on Windows) attempts to show a MessageBox for visibility.
+- **Tcl/Tk & tkinter robustness**: Improved handling for missing `tkinter` at import-time, configurable TCL/TK path setup (disabled for Nuitka builds), and safe fallbacks so GUI import-time failures don't crash the agent.
+- **Hardened mode opt-in**: Hardening is now opt-in via `--hardened` flag or `SENTINEL_HARDENED_MODE` environment variable to reduce AV false-positives by default.
+- **Polling & monitoring tuning**: `HEARTBEAT_INTERVAL` and `MONITOR_INTERVAL` were reduced to lower CPU usage; offline flush intervals are configurable.
+- **Identity sanitisation & limits**: Username, asset name, hostname, and organization fields are sanitized and capped to configurable maxima.
+- **State directory handling**: Platform-aware secure state directory selection (Windows ProgramData, macOS Library, Linux /var/lib when root) with legacy fallback.
+- **Join/request flow hardening**: Secure join-state save/load with checksums, tamper detection, background cancel requests, and safer re-enrollment behavior.
+- **Various robustness improvements**: Better error handling around subprocess invocation, file protections, Windows-specific hidden startup info, and safer concurrent writes (temp file + replace).
+
+If you want these changes expanded into upgrade notes, a detailed migration guide, or a formal changelog file, I can generate those next.
